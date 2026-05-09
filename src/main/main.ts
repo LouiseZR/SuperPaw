@@ -8,6 +8,17 @@ import {
   todayKey
 } from "../shared/constants";
 import { i18n, pick, resolveLanguage } from "../shared/i18n";
+import {
+  FAT_LOSS_ACCEPTED_FEEDBACK_DURATION_MS,
+  FAT_LOSS_FEEDBACK_AUTO_DISMISS_MS,
+  FAT_LOSS_LATER_FEEDBACK_DURATION_MS,
+  type FatLossReminderKind,
+  getFatLossReminderTime,
+  hasFatLossTimeConflict,
+  isFatLossReminderEnabled,
+  nextDailyReminderDueAt,
+  normalizeFatLossReminderSettings
+} from "../shared/fatLossReminder";
 import { resolvePetAppearanceId } from "../shared/petAppearances";
 import type {
   AppSnapshot,
@@ -77,11 +88,15 @@ let breakRunCountdownTimer: NodeJS.Timeout | null = null;
 let breakRunMovementTimer: NodeJS.Timeout | null = null;
 let breakTimer: NodeJS.Timeout | null = null;
 let hydrationTimer: NodeJS.Timeout | null = null;
+let lunchFatLossTimer: NodeJS.Timeout | null = null;
+let dinnerFatLossTimer: NodeJS.Timeout | null = null;
 let focusTimer: NodeJS.Timeout | null = null;
 let distractionTimer: NodeJS.Timeout | null = null;
 let distractionStartupTimer: NodeJS.Timeout | null = null;
 let breakDueAt: number | null = null;
 let hydrationDueAt: number | null = null;
+let lunchFatLossDueAt: number | null = null;
+let dinnerFatLossDueAt: number | null = null;
 let focusEndsAt: number | null = null;
 let bubbleTimer: NodeJS.Timeout | null = null;
 let dragTimer: NodeJS.Timeout | null = null;
@@ -103,12 +118,12 @@ let distractionStatus: DistractionStatus = {
 
 function getSettings(): Settings {
   const stored = store.get("settings");
-  return {
+  return normalizeFatLossReminderSettings({
     ...DEFAULT_SETTINGS,
     ...stored,
     language: resolveLanguage(stored.language),
     petAppearanceId: resolvePetAppearanceId(stored.petAppearanceId)
-  };
+  });
 }
 
 function text(): ReturnType<typeof i18n> {
@@ -116,11 +131,15 @@ function text(): ReturnType<typeof i18n> {
 }
 
 function setSettings(next: Settings): void {
-  const normalized = {
+  const normalized = normalizeFatLossReminderSettings({
     ...next,
     language: resolveLanguage(next.language),
     petAppearanceId: resolvePetAppearanceId(next.petAppearanceId)
-  };
+  });
+  if (hasFatLossTimeConflict(normalized)) {
+    sendToAll("settings:updated", getSettings());
+    return;
+  }
   store.set("settings", normalized);
   sendToAll("settings:updated", normalized);
   settingsWindow?.setTitle(`${APP_NAME} ${text().menu.settings}`);
@@ -191,6 +210,8 @@ function snapshot(): AppSnapshot {
     timers: {
       breakDueAt,
       hydrationDueAt,
+      lunchFatLossDueAt,
+      dinnerFatLossDueAt,
       focusEndsAt
     },
     distraction: distractionStatus,
@@ -434,6 +455,7 @@ function actionMenuItems(): Electron.MenuItemConstructorOptions[] {
           { type: "separator" as const },
           { label: labels.demoBreakReminder, click: () => triggerDemo("break") },
           { label: labels.demoHydrationReminder, click: () => triggerDemo("hydration") },
+          { label: labels.demoFatLossReminder, click: () => triggerDemo("fatLoss") },
           { label: labels.demoFocusWarning, click: () => triggerDemo("focusWarning") },
           { label: labels.demoHappyReaction, click: () => triggerDemo("happy") }
         ]),
@@ -496,6 +518,7 @@ function showPetContextMenu(): void {
           { type: "separator" as const },
           { label: labels.demoBreakReminder, click: () => triggerDemo("break") },
           { label: labels.demoHydrationReminder, click: () => triggerDemo("hydration") },
+          { label: labels.demoFatLossReminder, click: () => triggerDemo("fatLoss") },
           { label: labels.demoFocusWarning, click: () => triggerDemo("focusWarning") },
           { label: labels.demoHappyReaction, click: () => triggerDemo("happy") }
         ]),
@@ -674,9 +697,54 @@ function startBreakRun(): void {
   publishSnapshot();
 }
 
+function clearFatLossReminderTimer(kind: FatLossReminderKind): void {
+  if (kind === "lunch") {
+    if (lunchFatLossTimer) clearTimeout(lunchFatLossTimer);
+    lunchFatLossTimer = null;
+    lunchFatLossDueAt = null;
+    return;
+  }
+
+  if (dinnerFatLossTimer) clearTimeout(dinnerFatLossTimer);
+  dinnerFatLossTimer = null;
+  dinnerFatLossDueAt = null;
+}
+
+function setFatLossReminderTimer(
+  kind: FatLossReminderKind,
+  timer: NodeJS.Timeout | null,
+  dueAt: number | null
+): void {
+  if (kind === "lunch") {
+    lunchFatLossTimer = timer;
+    lunchFatLossDueAt = dueAt;
+    return;
+  }
+
+  dinnerFatLossTimer = timer;
+  dinnerFatLossDueAt = dueAt;
+}
+
+function scheduleFatLossReminder(kind: FatLossReminderKind, currentSettings = getSettings()): void {
+  clearFatLossReminderTimer(kind);
+  if (hasFatLossTimeConflict(currentSettings) || !isFatLossReminderEnabled(currentSettings, kind)) {
+    return;
+  }
+
+  const now = Date.now();
+  const dueAt = nextDailyReminderDueAt(
+    new Date(now),
+    getFatLossReminderTime(currentSettings, kind)
+  );
+  const timer = setTimeout(() => triggerFatLossReminder(kind, false), Math.max(0, dueAt - now));
+  setFatLossReminderTimer(kind, timer, dueAt);
+}
+
 function scheduleReminderTimers(): void {
   if (breakTimer) clearTimeout(breakTimer);
   if (hydrationTimer) clearTimeout(hydrationTimer);
+  clearFatLossReminderTimer("lunch");
+  clearFatLossReminderTimer("dinner");
   breakDueAt = null;
   hydrationDueAt = null;
 
@@ -695,6 +763,8 @@ function scheduleReminderTimers(): void {
       settings.hydrationIntervalMinutes * 60 * 1000
     );
   }
+  scheduleFatLossReminder("lunch", settings);
+  scheduleFatLossReminder("dinner", settings);
   publishSnapshot();
 }
 
@@ -845,6 +915,47 @@ function triggerHydrationReminder(fromDemo: boolean): void {
   });
 }
 
+function triggerFatLossReminder(kind: FatLossReminderKind, fromDemo: boolean): void {
+  if (blockingMode || (!fromDemo && focusActive)) {
+    scheduleFatLossReminder(kind);
+    publishSnapshot();
+    return;
+  }
+  ensurePetWindowVisible();
+  blockingMode = "fatLoss";
+  clearFatLossReminderTimer(kind);
+  publishSnapshot();
+  setPetState("hydrationPrompt");
+  const labels = text();
+  showBubble({
+    id: `fat-loss:${kind}`,
+    message: labels.bubble.fatLossReminder,
+    actions: [
+      { id: `fat-loss:${kind}:confirm`, label: labels.actions.fatLossConfirm, kind: "primary" },
+      { id: `fat-loss:${kind}:later`, label: labels.actions.fatLossLater }
+    ]
+  });
+}
+
+function finishFatLossReminder(kind: FatLossReminderKind, accepted: boolean): void {
+  blockingMode = null;
+  hideBubble();
+  scheduleFatLossReminder(kind);
+  sendToAll("app:snapshot", snapshot());
+  setPetState(accepted ? "happy" : "sad");
+  showBubble({
+    id: accepted ? "fat-loss-accepted" : "fat-loss-later",
+    message: accepted ? text().bubble.fatLossAccepted : text().bubble.fatLossLater,
+    autoDismissMs: FAT_LOSS_FEEDBACK_AUTO_DISMISS_MS
+  });
+  setTimeout(() => {
+    if (blockingMode) return;
+    hideBubble();
+    setPetState(focusActive ? "focusGuard" : "idle");
+    sendToAll("app:snapshot", snapshot());
+  }, accepted ? FAT_LOSS_ACCEPTED_FEEDBACK_DURATION_MS : FAT_LOSS_LATER_FEEDBACK_DURATION_MS);
+}
+
 function triggerFocusWarning(rule?: string): void {
   if (blockingMode === "breakRun") return;
   ensurePetWindowVisible();
@@ -925,11 +1036,20 @@ function triggerDemo(trigger: DemoTrigger): void {
   ensurePetWindowVisible();
   if (trigger === "break") triggerBreakReminder(true);
   if (trigger === "hydration") triggerHydrationReminder(true);
+  if (trigger === "fatLoss") triggerFatLossReminder("lunch", true);
   if (trigger === "focusWarning") triggerFocusWarning("Twitter");
   if (trigger === "happy") happyFeedback(pick(text().bubble.woof));
 }
 
 function handleBubbleAction(actionId: string): void {
+  const fatLossAction = /^fat-loss:(lunch|dinner):(confirm|later)$/.exec(actionId);
+  if (fatLossAction) {
+    finishFatLossReminder(
+      fatLossAction[1] as FatLossReminderKind,
+      fatLossAction[2] === "confirm"
+    );
+    return;
+  }
   if (actionId === "break-run:done") {
     finishBreakRun();
     return;
@@ -1067,6 +1187,8 @@ app.on("before-quit", () => {
     breakRunMovementTimer,
     breakTimer,
     hydrationTimer,
+    lunchFatLossTimer,
+    dinnerFatLossTimer,
     focusTimer,
     distractionTimer,
     distractionStartupTimer,

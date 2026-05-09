@@ -18,6 +18,8 @@ export function useSnapshot(): AppSnapshot {
     timers: {
       breakDueAt: null,
       hydrationDueAt: null,
+      lunchFatLossDueAt: null,
+      dinnerFatLossDueAt: null,
       focusEndsAt: null
     },
     distraction: {

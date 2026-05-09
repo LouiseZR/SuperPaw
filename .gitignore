@@ -2,6 +2,7 @@
 node_modules/
 out/
 dist/
+.test-output/
 .pnpm-store/
 *.log
 _raw_assets/

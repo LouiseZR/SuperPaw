@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "electron-vite dev",
     "build": "pnpm typecheck && electron-vite build",
+    "test": "tsc -p tsconfig.test.json --pretty false && node --test .test-output/tests/*.test.js",
     "typecheck": "tsc --noEmit",
     "dist": "pnpm build && electron-builder --mac --win",
     "dist:mac": "pnpm build && electron-builder --mac",

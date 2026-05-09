@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import type { JSX, ReactNode } from "react";
+import {
+  hasFatLossTimeConflict,
+  normalizeReminderTime
+} from "../../../shared/fatLossReminder";
 import { i18n, LANGUAGE_OPTIONS, resolveLanguage } from "../../../shared/i18n";
 import { petAppearanceOptions, resolvePetAppearanceId } from "../../../shared/petAppearances";
 import type { DemoTrigger, PetAppearanceId, Settings } from "../../../shared/types";
@@ -96,6 +100,50 @@ function NumberControl({
       >
         +
       </button>
+    </div>
+  );
+}
+
+function TimeControl({
+  hour,
+  minute,
+  labels,
+  onChange
+}: {
+  hour: number;
+  minute: number;
+  labels: SettingsCopy;
+  onChange: (next: { hour: number; minute: number }) => void;
+}): JSX.Element {
+  function update(next: { hour: number; minute: number }): void {
+    onChange(normalizeReminderTime(next));
+  }
+
+  return (
+    <div className="pref-time">
+      <label>
+        <input
+          aria-label={labels.hourUnit}
+          type="number"
+          min={0}
+          max={23}
+          value={hour}
+          onChange={(event) => update({ hour: Number(event.target.value), minute })}
+        />
+        <span>{labels.hourUnit}</span>
+      </label>
+      <span className="pref-time__separator">:</span>
+      <label>
+        <input
+          aria-label={labels.minuteShortUnit}
+          type="number"
+          min={0}
+          max={59}
+          value={minute}
+          onChange={(event) => update({ hour, minute: Number(event.target.value) })}
+        />
+        <span>{labels.minuteShortUnit}</span>
+      </label>
     </div>
   );
 }
@@ -212,6 +260,7 @@ export function SettingsView(): JSX.Element {
   const savedSettingsKey = JSON.stringify(settings);
   const language = resolveLanguage(draft.language);
   const labels = i18n(language).settings;
+  const fatLossTimeConflict = hasFatLossTimeConflict(draft);
 
   const petAvatar = useMemo(
     () => getPetAsset(resolvePetAppearanceId(draft.petAppearanceId), "happy"),
@@ -224,13 +273,13 @@ export function SettingsView(): JSX.Element {
   }, [savedSettingsKey, settings]);
 
   useEffect(() => {
-    if (!settingsDirty) return;
+    if (!settingsDirty || fatLossTimeConflict) return;
     const timer = window.setTimeout(() => {
       window.pawpal.updateSettings(draft);
       setSettingsDirty(false);
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [draft, settingsDirty]);
+  }, [draft, fatLossTimeConflict, settingsDirty]);
 
   function updateDraft(partial: Partial<Settings>): void {
     setDraft((current) => ({ ...current, ...partial }));
@@ -345,6 +394,66 @@ export function SettingsView(): JSX.Element {
             />
           }
         />
+        <div className="pref-block">
+          <span className="pref-block__label">{labels.fatLossReminder}</span>
+          <Row
+            label={labels.enableLunchFatLossReminder}
+            control={
+              <ToggleControl
+                checked={draft.lunchFatLossReminderEnabled}
+                onChange={(lunchFatLossReminderEnabled) => updateDraft({ lunchFatLossReminderEnabled })}
+                ariaLabel={labels.enableLunchFatLossReminder}
+              />
+            }
+          />
+          <Row
+            label={labels.lunchFatLossTime}
+            control={
+              <TimeControl
+                hour={draft.lunchFatLossReminderHour}
+                minute={draft.lunchFatLossReminderMinute}
+                labels={labels}
+                onChange={({ hour, minute }) =>
+                  updateDraft({
+                    lunchFatLossReminderHour: hour,
+                    lunchFatLossReminderMinute: minute
+                  })
+                }
+              />
+            }
+          />
+          <Row
+            label={labels.enableDinnerFatLossReminder}
+            control={
+              <ToggleControl
+                checked={draft.dinnerFatLossReminderEnabled}
+                onChange={(dinnerFatLossReminderEnabled) => updateDraft({ dinnerFatLossReminderEnabled })}
+                ariaLabel={labels.enableDinnerFatLossReminder}
+              />
+            }
+          />
+          <Row
+            label={labels.dinnerFatLossTime}
+            control={
+              <TimeControl
+                hour={draft.dinnerFatLossReminderHour}
+                minute={draft.dinnerFatLossReminderMinute}
+                labels={labels}
+                onChange={({ hour, minute }) =>
+                  updateDraft({
+                    dinnerFatLossReminderHour: hour,
+                    dinnerFatLossReminderMinute: minute
+                  })
+                }
+              />
+            }
+          />
+          {fatLossTimeConflict ? (
+            <p className="pref-alert" role="alert">
+              {labels.fatLossTimeConflict}
+            </p>
+          ) : null}
+        </div>
       </section>
 
       <section className="prefs__group">
@@ -431,6 +540,7 @@ export function SettingsView(): JSX.Element {
           <div className="test-tools">
             <DemoChip trigger="break" label={labels.demoBreak} />
             <DemoChip trigger="hydration" label={labels.demoWater} />
+            <DemoChip trigger="fatLoss" label={labels.demoFatLoss} />
             <DemoChip trigger="focusWarning" label={labels.demoFocusWarning} />
             <DemoChip trigger="happy" label={labels.demoHappy} />
             <button type="button" className="pref-chip-button" onClick={window.pawpal.resetToday}>
@@ -501,6 +611,14 @@ export function SettingsView(): JSX.Element {
               <DiagCard
                 label={labels.water}
                 value={formatTimer(snapshot.timers.hydrationDueAt, now, language, labels)}
+              />
+              <DiagCard
+                label={labels.lunchFatLoss}
+                value={formatTimer(snapshot.timers.lunchFatLossDueAt, now, language, labels)}
+              />
+              <DiagCard
+                label={labels.dinnerFatLoss}
+                value={formatTimer(snapshot.timers.dinnerFatLossDueAt, now, language, labels)}
               />
               <DiagCard
                 label={labels.focusEnd}

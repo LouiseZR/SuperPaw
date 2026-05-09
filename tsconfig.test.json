@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "ES2022",
+    "moduleResolution": "Bundler",
+    "noEmit": false,
+    "outDir": ".test-output",
+    "rootDir": "."
+  },
+  "include": ["src/shared/fatLossReminder.ts", "tests/**/*.ts"]
+}

@@ -33,7 +33,7 @@ export type SpeechBubble = {
   autoDismissMs?: number;
 };
 
-export type BlockingMode = "break" | "breakRun" | "hydration" | "focusWarning" | null;
+export type BlockingMode = "break" | "breakRun" | "hydration" | "fatLoss" | "focusWarning" | null;
 
 export type Settings = {
   language: Language;
@@ -43,6 +43,12 @@ export type Settings = {
   breakIntervalMinutes: number;
   hydrationReminderEnabled: boolean;
   hydrationIntervalMinutes: number;
+  lunchFatLossReminderEnabled: boolean;
+  lunchFatLossReminderHour: number;
+  lunchFatLossReminderMinute: number;
+  dinnerFatLossReminderEnabled: boolean;
+  dinnerFatLossReminderHour: number;
+  dinnerFatLossReminderMinute: number;
   focusDurationMinutes: number;
   distractionDetectionEnabled: boolean;
   distractionGraceSeconds: number;
@@ -63,6 +69,8 @@ export type StatsHistory = Record<string, TodayStats>;
 export type TimerStatus = {
   breakDueAt: number | null;
   hydrationDueAt: number | null;
+  lunchFatLossDueAt: number | null;
+  dinnerFatLossDueAt: number | null;
   focusEndsAt: number | null;
 };
 
@@ -92,6 +100,7 @@ export type AppSnapshot = {
 export type DemoTrigger =
   | "break"
   | "hydration"
+  | "fatLoss"
   | "focusWarning"
   | "happy";
 

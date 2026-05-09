@@ -11,6 +11,7 @@
     "src/shared/fatLossReminder.ts",
     "src/shared/feedbackDurations.ts",
     "src/shared/transientFeedback.ts",
+    "src/main/trayIconPixels.ts",
     "tests/**/*.ts"
   ]
 }

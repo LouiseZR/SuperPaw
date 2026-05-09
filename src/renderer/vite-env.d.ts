@@ -1,9 +1,9 @@
 /// <reference types="vite/client" />
 
-import type { PawPalApi } from "../preload";
+import type { SuperPawApi } from "../preload";
 
 declare global {
   interface Window {
-    pawpal: PawPalApi;
+    superpaw: SuperPawApi;
   }
 }

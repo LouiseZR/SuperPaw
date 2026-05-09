@@ -1,6 +1,6 @@
 # Asset Licensing
 
-PawPal separates source code licensing from pet animation asset licensing.
+SuperPaw separates source code licensing from pet animation asset licensing.
 
 ## Source Code
 
@@ -15,7 +15,6 @@ These assets are not automatically covered by the MIT License unless a specific 
 Current built-in appearances:
 
 - `pet_assets/溶溶月/`
-- `pet_assets/线条小狗/`
 
 ## Raw Working Assets
 

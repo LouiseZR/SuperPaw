@@ -44,9 +44,9 @@ export function PetView(): JSX.Element {
   const labels = i18n(resolveLanguage(snapshot.settings.language)).settings;
 
   useEffect(() => {
-    const offBubble = window.pawpal.onShowBubble(setBubble);
-    const offHide = window.pawpal.onHideBubble(() => setBubble(null));
-    const offPetState = window.pawpal.onPetState(() => setStateSignal((current) => current + 1));
+    const offBubble = window.superpaw.onShowBubble(setBubble);
+    const offHide = window.superpaw.onHideBubble(() => setBubble(null));
+    const offPetState = window.superpaw.onPetState(() => setStateSignal((current) => current + 1));
     return () => {
       offBubble();
       offHide();
@@ -55,7 +55,7 @@ export function PetView(): JSX.Element {
   }, []);
 
   const state = snapshot.petState;
-  const altText = `PawPal ${state}`;
+  const altText = `SuperPaw ${state}`;
   const facingClass = snapshot.petFacing === "left" ? "facing-left" : "facing-right";
   const appearanceId = snapshot.settings.petAppearanceId;
   const asset = getPetAsset(appearanceId, state, assetVariant, assetReplayKey);
@@ -65,10 +65,10 @@ export function PetView(): JSX.Element {
     if (!drag) return;
     dragRef.current = null;
     if (drag.dragging) {
-      window.pawpal.petDragStop();
+      window.superpaw.petDragStop();
       return;
     }
-    if (clicked) window.pawpal.petClicked();
+    if (clicked) window.superpaw.petClicked();
   }
 
   useEffect(() => {
@@ -119,7 +119,7 @@ export function PetView(): JSX.Element {
     const distance = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
     if (!drag.dragging && distance > DRAG_START_DISTANCE_PX) {
       drag.dragging = true;
-      window.pawpal.petDragStart({ offsetX: drag.startX, offsetY: drag.startY });
+      window.superpaw.petDragStart({ offsetX: drag.startX, offsetY: drag.startY });
     }
   }
 
@@ -142,10 +142,10 @@ export function PetView(): JSX.Element {
   return (
     <main
       className="pet-shell"
-      aria-label="PawPal desktop pet"
+      aria-label="SuperPaw desktop pet"
       onContextMenu={(event) => {
         event.preventDefault();
-        window.pawpal.petContextMenu();
+        window.superpaw.petContextMenu();
       }}
     >
       {bubble ? (
@@ -157,7 +157,7 @@ export function PetView(): JSX.Element {
                 <button
                   className={`bubble-button ${action.kind ?? "secondary"}`}
                   key={action.id}
-                  onClick={() => window.pawpal.bubbleAction(action.id)}
+                  onClick={() => window.superpaw.bubbleAction(action.id)}
                   type="button"
                 >
                   {action.label}

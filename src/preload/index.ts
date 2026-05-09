@@ -29,7 +29,7 @@ const api = {
   triggerDemo: (trigger: DemoTrigger): void => ipcRenderer.send("demo:trigger", trigger),
   isPackaged: !process.defaultApp,
   assetUrl: (relativePath: string): string => {
-    return `pawpal-asset://asset/${encodeURIComponent(relativePath)}`;
+    return `superpaw-asset://asset/${encodeURIComponent(relativePath)}`;
   },
   startFocus: (): void => ipcRenderer.send("focus:start"),
   stopFocus: (): void => ipcRenderer.send("focus:stop"),
@@ -47,6 +47,6 @@ const api = {
     onChannel("app:snapshot", callback)
 };
 
-contextBridge.exposeInMainWorld("pawpal", api);
+contextBridge.exposeInMainWorld("superpaw", api);
 
-export type PawPalApi = typeof api;
+export type SuperPawApi = typeof api;

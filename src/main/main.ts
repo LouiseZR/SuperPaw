@@ -1146,11 +1146,11 @@ function registerIpc(): void {
 }
 
 protocol.registerSchemesAsPrivileged([
-  { scheme: "pawpal-asset", privileges: { bypassCSP: true, supportFetchAPI: true } }
+  { scheme: "superpaw-asset", privileges: { bypassCSP: true, supportFetchAPI: true } }
 ]);
 
 app.whenReady().then(() => {
-  protocol.handle("pawpal-asset", (request) => {
+  protocol.handle("superpaw-asset", (request) => {
     let relativePath = "";
     try {
       const url = new URL(request.url);

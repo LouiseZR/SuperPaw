@@ -298,7 +298,7 @@ export function SettingsView(): JSX.Element {
   useEffect(() => {
     if (!settingsDirty || fatLossTimeConflict) return;
     const timer = window.setTimeout(() => {
-      window.pawpal.updateSettings(draft);
+      window.superpaw.updateSettings(draft);
       setSettingsDirty(false);
     }, 350);
     return () => window.clearTimeout(timer);
@@ -314,7 +314,7 @@ export function SettingsView(): JSX.Element {
       <header className="prefs__head">
         <img className="prefs__avatar" src={petAvatar.src} alt="" />
         <div className="prefs__intro">
-          <p className="prefs__eyebrow">PawPal</p>
+          <p className="prefs__eyebrow">SuperPaw</p>
           <h1 className="prefs__title">{labels.today}</h1>
         </div>
       </header>
@@ -564,18 +564,18 @@ export function SettingsView(): JSX.Element {
         ) : null}
         <div className="prefs__inline-actions">
           {snapshot.focusActive ? (
-            <button type="button" className="pref-button" onClick={window.pawpal.stopFocus}>
+            <button type="button" className="pref-button" onClick={window.superpaw.stopFocus}>
               {labels.stopFocus}
             </button>
           ) : (
-            <button type="button" className="pref-button is-primary" onClick={window.pawpal.startFocus}>
+            <button type="button" className="pref-button is-primary" onClick={window.superpaw.startFocus}>
               {labels.startFocus}
             </button>
           )}
         </div>
       </section>
 
-      {!window.pawpal.isPackaged && (
+      {!window.superpaw.isPackaged && (
         <section className="prefs__group">
           <h2 className="prefs__group-title">{labels.testTools}</h2>
           <div className="test-tools">
@@ -584,7 +584,7 @@ export function SettingsView(): JSX.Element {
             <DemoChip trigger="fatLoss" label={labels.demoFatLoss} />
             <DemoChip trigger="focusWarning" label={labels.demoFocusWarning} />
             <DemoChip trigger="happy" label={labels.demoHappy} />
-            <button type="button" className="pref-chip-button" onClick={window.pawpal.resetToday}>
+            <button type="button" className="pref-chip-button" onClick={window.superpaw.resetToday}>
               {labels.resetToday}
             </button>
           </div>
@@ -713,7 +713,7 @@ function DemoChip({ trigger, label }: { trigger: DemoTrigger; label: string }): 
     <button
       type="button"
       className="pref-chip-button"
-      onClick={() => window.pawpal.triggerDemo(trigger)}
+      onClick={() => window.superpaw.triggerDemo(trigger)}
     >
       {label}
     </button>

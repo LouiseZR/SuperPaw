@@ -1,6 +1,6 @@
 export type Language = "zh-CN" | "en";
 
-export type PetAppearanceId = "lineDog" | "moon";
+export type PetAppearanceId = "moon";
 
 export type PetFacing = "left" | "right";
 

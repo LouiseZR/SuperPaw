@@ -1,6 +1,6 @@
-# PawPal 素材指南
+# SuperPaw 素材指南
 
-这份文档定义 PawPal 的宠物动画素材契约。后续补素材或新增宠物形象时，应以这里的状态列表为准。即使某个宠物暂时没有完全匹配的素材，也不要删除状态或压缩状态数量，而是在 manifest 里使用同一宠物形象下的 fallback 或 placeholder。
+这份文档定义 SuperPaw 的宠物动画素材契约。后续补素材或新增宠物形象时，应以这里的状态列表为准。即使某个宠物暂时没有完全匹配的素材，也不要删除状态或压缩状态数量，而是在 manifest 里使用同一宠物形象下的 fallback 或 placeholder。
 
 ## 目标
 
@@ -274,5 +274,4 @@ export const PET_APPEARANCES = {
 
 | Appearance ID | 名称 | 说明 |
 | --- | --- | --- |
-| `lineDog` | 线条小狗 / Line Dog | 第二个内置宠物。部分状态使用语义接近的表情包 GIF 作为 placeholder。 |
 | `moon` | 溶溶月 / Moon | 默认内置宠物。素材位于 `pet_assets/溶溶月/`，部分预留状态仍使用 placeholder 或状态级 fallback。 |

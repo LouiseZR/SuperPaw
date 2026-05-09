@@ -1,8 +1,8 @@
 {
-  "name": "pawpal",
+  "name": "superpaw",
   "version": "0.1.3",
-  "description": "A tiny desktop dog that helps you pause before you burn out.",
-  "author": "zebangeth",
+  "description": "A tiny desktop pet that helps you pause before you burn out.",
+  "author": "SuperPaw contributors",
   "license": "MIT",
   "type": "module",
   "main": "out/main/main.js",
@@ -16,8 +16,8 @@
     "dist:win": "pnpm build && electron-builder --win"
   },
   "build": {
-    "appId": "com.pawpal.app",
-    "productName": "PawPal",
+    "appId": "com.superpaw.app",
+    "productName": "SuperPaw",
     "mac": {
       "category": "public.app-category.productivity",
       "target": [
@@ -40,7 +40,7 @@
       "allowToChangeInstallationDirectory": true
     },
     "dmg": {
-      "title": "PawPal",
+      "title": "SuperPaw",
       "contents": [
         { "x": 130, "y": 220 },
         { "x": 410, "y": 220, "type": "link", "path": "/Applications" }

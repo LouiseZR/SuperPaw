@@ -40,19 +40,19 @@ export function useSnapshot(): AppSnapshot {
 
   useEffect(() => {
     let mounted = true;
-    void window.pawpal.getSnapshot().then((next) => {
+    void window.superpaw.getSnapshot().then((next) => {
       if (mounted) setSnapshot(next);
     });
-    const offPet = window.pawpal.onPetState((petState) =>
+    const offPet = window.superpaw.onPetState((petState) =>
       setSnapshot((current) => ({ ...current, petState }))
     );
-    const offSettings = window.pawpal.onSettingsUpdated((settings) =>
+    const offSettings = window.superpaw.onSettingsUpdated((settings) =>
       setSnapshot((current) => ({ ...current, settings }))
     );
-    const offStats = window.pawpal.onStatsUpdated((stats) =>
+    const offStats = window.superpaw.onStatsUpdated((stats) =>
       setSnapshot((current) => ({ ...current, stats }))
     );
-    const offSnapshot = window.pawpal.onSnapshot(setSnapshot);
+    const offSnapshot = window.superpaw.onSnapshot(setSnapshot);
     return () => {
       mounted = false;
       offPet();

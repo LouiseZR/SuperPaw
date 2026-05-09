@@ -19,6 +19,10 @@ import {
   nextDailyReminderDueAt,
   normalizeFatLossReminderSettings
 } from "../shared/fatLossReminder";
+import {
+  BREAK_MUTED_SAD_FEEDBACK_DURATION_MS,
+  HYDRATION_DRINKING_FEEDBACK_DURATION_MS
+} from "../shared/feedbackDurations";
 import { resolvePetAppearanceId } from "../shared/petAppearances";
 import type {
   AppSnapshot,
@@ -63,8 +67,6 @@ type StoreSchema = {
 app.setName(APP_NAME);
 
 const HAPPY_FEEDBACK_DURATION_MS = 5_000;
-const BREAK_MUTED_SAD_DURATION_MS = 4 * 60 * 1000 + 3_000;
-const DRINKING_DURATION_MS = 4 * 60 * 1000 + 6_000;
 
 const store = new Store<StoreSchema>({
   name: STORE_NAME,
@@ -1074,7 +1076,7 @@ function handleBubbleAction(actionId: string): void {
     sendToAll("app:snapshot", snapshot());
     setPetState("sad");
     showBubble({ id: "break-muted", message: pick(text().bubble.breakIgnore), autoDismissMs: 2600 });
-    setTimeout(resumeLongTermState, BREAK_MUTED_SAD_DURATION_MS);
+    setTimeout(resumeLongTermState, BREAK_MUTED_SAD_FEEDBACK_DURATION_MS);
     return;
   }
   if (actionId === "hydration:done") {
@@ -1092,7 +1094,7 @@ function handleBubbleAction(actionId: string): void {
         setPetState(focusActive ? "focusGuard" : "idle");
         scheduleReminderTimers();
       }, 1900);
-    }, DRINKING_DURATION_MS);
+    }, HYDRATION_DRINKING_FEEDBACK_DURATION_MS);
     return;
   }
   if (actionId === "hydration:snooze") {

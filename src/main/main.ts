@@ -22,6 +22,7 @@ import {
 } from "../shared/fatLossReminder";
 import {
   BREAK_MUTED_SAD_FEEDBACK_DURATION_MS,
+  HYDRATION_DONE_FEEDBACK_DURATION_MS,
   HYDRATION_DRINKING_FEEDBACK_DURATION_MS
 } from "../shared/feedbackDurations";
 import { resolvePetAppearanceId } from "../shared/petAppearances";
@@ -1097,7 +1098,7 @@ function handleBubbleAction(actionId: string): void {
         hideBubble();
         setPetState(focusActive ? "focusGuard" : "idle");
         scheduleReminderTimers();
-      }, 1900);
+      }, HYDRATION_DONE_FEEDBACK_DURATION_MS);
     }, HYDRATION_DRINKING_FEEDBACK_DURATION_MS);
     return;
   }

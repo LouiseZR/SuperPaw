@@ -1,0 +1,8 @@
+.DS_Store
+node_modules/
+out/
+dist/
+.pnpm-store/
+*.log
+_raw_assets/
+CLAUDE.md

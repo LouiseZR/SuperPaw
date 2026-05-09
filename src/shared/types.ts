@@ -49,6 +49,7 @@ export type Settings = {
   dinnerFatLossReminderEnabled: boolean;
   dinnerFatLossReminderHour: number;
   dinnerFatLossReminderMinute: number;
+  fatLossReminderMessage: string;
   focusDurationMinutes: number;
   distractionDetectionEnabled: boolean;
   distractionGraceSeconds: number;

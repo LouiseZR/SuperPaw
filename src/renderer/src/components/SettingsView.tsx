@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { JSX, ReactNode } from "react";
 import {
   hasFatLossTimeConflict,
+  normalizeFatLossReminderMessage,
   normalizeReminderTime
 } from "../../../shared/fatLossReminder";
 import { i18n, LANGUAGE_OPTIONS, resolveLanguage } from "../../../shared/i18n";
@@ -147,6 +148,26 @@ function TimeControl({
         <span>{labels.minuteShortUnit}</span>
       </label>
     </div>
+  );
+}
+
+function TextControl({
+  value,
+  placeholder,
+  onChange
+}: {
+  value: string;
+  placeholder: string;
+  onChange: (next: string) => void;
+}): JSX.Element {
+  return (
+    <input
+      className="pref-text-input"
+      placeholder={placeholder}
+      type="text"
+      value={value}
+      onChange={(event) => onChange(normalizeFatLossReminderMessage(event.target.value))}
+    />
   );
 }
 
@@ -402,6 +423,16 @@ export function SettingsView(): JSX.Element {
         />
         <div className="pref-block pref-block--nested-section">
           <h3 className="prefs__group-title prefs__group-title--nested">{labels.fatLossReminder}</h3>
+          <Row
+            label={labels.customFatLossReminderMessage}
+            control={
+              <TextControl
+                value={draft.fatLossReminderMessage}
+                placeholder={labels.customFatLossReminderMessagePlaceholder}
+                onChange={(fatLossReminderMessage) => updateDraft({ fatLossReminderMessage })}
+              />
+            }
+          />
           <Row
             label={labels.enableLunchFatLossReminder}
             className="pref-row--join-next"

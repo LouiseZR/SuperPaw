@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS: Settings = {
   dinnerFatLossReminderEnabled: false,
   dinnerFatLossReminderHour: 18,
   dinnerFatLossReminderMinute: 0,
+  fatLossReminderMessage: "",
   focusDurationMinutes: 25,
   distractionDetectionEnabled: false,
   distractionGraceSeconds: 8,

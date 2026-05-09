@@ -7,5 +7,10 @@
     "outDir": ".test-output",
     "rootDir": "."
   },
-  "include": ["src/shared/fatLossReminder.ts", "src/shared/feedbackDurations.ts", "tests/**/*.ts"]
+  "include": [
+    "src/shared/fatLossReminder.ts",
+    "src/shared/feedbackDurations.ts",
+    "src/shared/transientFeedback.ts",
+    "tests/**/*.ts"
+  ]
 }

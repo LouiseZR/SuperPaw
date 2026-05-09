@@ -17,13 +17,15 @@ import {
   hasFatLossTimeConflict,
   isFatLossReminderEnabled,
   nextDailyReminderDueAt,
-  normalizeFatLossReminderSettings
+  normalizeFatLossReminderSettings,
+  resolveFatLossReminderMessage
 } from "../shared/fatLossReminder";
 import {
   BREAK_MUTED_SAD_FEEDBACK_DURATION_MS,
   HYDRATION_DRINKING_FEEDBACK_DURATION_MS
 } from "../shared/feedbackDurations";
 import { resolvePetAppearanceId } from "../shared/petAppearances";
+import { canTransientFeedbackResume } from "../shared/transientFeedback";
 import type {
   AppSnapshot,
   BlockingMode,
@@ -867,6 +869,7 @@ function happyFeedback(message: string | null = pick(text().bubble.woof), after?
     showBubble({ id: "happy", message, autoDismissMs: HAPPY_FEEDBACK_DURATION_MS - 100 });
   }
   setTimeout(() => {
+    if (!canTransientFeedbackResume(blockingMode, focusActive)) return;
     hideBubble();
     setPetState(returnState);
     after?.();
@@ -931,7 +934,7 @@ function triggerFatLossReminder(kind: FatLossReminderKind, fromDemo: boolean): v
   const labels = text();
   showBubble({
     id: `fat-loss:${kind}`,
-    message: labels.bubble.fatLossReminder,
+    message: resolveFatLossReminderMessage(getSettings(), labels.bubble.fatLossReminder),
     actions: [
       { id: `fat-loss:${kind}:confirm`, label: labels.actions.fatLossConfirm, kind: "primary" },
       { id: `fat-loss:${kind}:later`, label: labels.actions.fatLossLater }
@@ -1090,6 +1093,7 @@ function handleBubbleAction(actionId: string): void {
       setPetState("hydrationDone");
       showBubble({ id: "hydration-complete", message: pick(text().bubble.hydrationDone), autoDismissMs: 1800 });
       setTimeout(() => {
+        if (!canTransientFeedbackResume(blockingMode, focusActive)) return;
         hideBubble();
         setPetState(focusActive ? "focusGuard" : "idle");
         scheduleReminderTimers();

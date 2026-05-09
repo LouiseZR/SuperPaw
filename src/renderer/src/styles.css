@@ -587,6 +587,23 @@ textarea {
   font-weight: 600;
 }
 
+.pref-text-input {
+  background: #fff;
+  border: 1px solid var(--rule-strong);
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 13px;
+  height: 28px;
+  max-width: 100%;
+  outline: 0;
+  padding: 0 9px;
+  width: 240px;
+}
+
+.pref-text-input::placeholder {
+  color: var(--ink-faint);
+}
+
 .pref-select {
   appearance: none;
   background: #fff;

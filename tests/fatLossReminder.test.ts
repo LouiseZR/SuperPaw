@@ -4,9 +4,12 @@ import test from "node:test";
 import {
   hasFatLossTimeConflict,
   nextDailyReminderDueAt,
-  normalizeReminderTime
+  normalizeFatLossReminderMessage,
+  normalizeReminderTime,
+  resolveFatLossReminderMessage
 } from "../src/shared/fatLossReminder.js";
 import { I18N } from "../src/shared/i18n.js";
+import { canTransientFeedbackResume } from "../src/shared/transientFeedback.js";
 
 test("detects conflict when lunch and dinner fat loss reminders share the same enabled time", () => {
   assert.equal(
@@ -70,6 +73,29 @@ test("keeps the required Chinese fat loss reminder copy", () => {
     "午饭攻坚和晚饭攻坚时间不能相同哦"
   );
   assert.equal(I18N["zh-CN"].bubble.fatLossReminder, "该吃饭了，你想不想吃减脂餐呀？");
+  assert.equal(I18N["zh-CN"].settings.customFatLossReminderMessage, "自定义提醒内容");
+  assert.equal(
+    I18N["zh-CN"].settings.customFatLossReminderMessagePlaceholder,
+    "如果不录入，会使用默认文案"
+  );
   assert.equal(I18N["zh-CN"].actions.fatLossConfirm, "我可以");
   assert.equal(I18N["zh-CN"].actions.fatLossLater, "下次吧");
+});
+
+test("normalizes custom fat loss reminder message to at most 20 characters", () => {
+  assert.equal(normalizeFatLossReminderMessage("  今天认真吃减脂餐  "), "今天认真吃减脂餐");
+  assert.equal(normalizeFatLossReminderMessage("1234567890123456789012345"), "12345678901234567890");
+});
+
+test("resolves custom fat loss reminder message before falling back to default copy", () => {
+  assert.equal(
+    resolveFatLossReminderMessage({ fatLossReminderMessage: "今天吃清淡一点" }, "默认文案"),
+    "今天吃清淡一点"
+  );
+  assert.equal(resolveFatLossReminderMessage({ fatLossReminderMessage: "   " }, "默认文案"), "默认文案");
+});
+
+test("does not let stale transient feedback hide an active fat loss reminder", () => {
+  assert.equal(canTransientFeedbackResume("fatLoss", false), false);
+  assert.equal(canTransientFeedbackResume(null, false), true);
 });

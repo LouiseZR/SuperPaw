@@ -392,6 +392,10 @@ textarea {
   text-transform: uppercase;
 }
 
+.prefs__group-title--nested {
+  margin-top: 0;
+}
+
 .pref-row {
   align-items: center;
   display: flex;
@@ -403,6 +407,18 @@ textarea {
 
 .pref-row + .pref-row {
   border-top: 1px solid var(--rule);
+}
+
+.pref-row + .pref-row--joined {
+  border-top: 0;
+}
+
+.pref-row--join-next {
+  padding-bottom: 4px;
+}
+
+.pref-row--joined {
+  padding-top: 4px;
 }
 
 .pref-row__label {
@@ -663,6 +679,11 @@ textarea {
 .pref-block {
   border-top: 1px solid var(--rule);
   padding: 10px 0 4px;
+}
+
+.pref-block--nested-section {
+  padding-bottom: 0;
+  padding-top: 18px;
 }
 
 .pref-block__label {

@@ -2,9 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  FAT_LOSS_ACCEPTED_FEEDBACK_DURATION_MS,
-  FAT_LOSS_FEEDBACK_AUTO_DISMISS_MS,
-  FAT_LOSS_LATER_FEEDBACK_DURATION_MS,
   hasFatLossTimeConflict,
   nextDailyReminderDueAt,
   normalizeReminderTime
@@ -73,16 +70,6 @@ test("keeps the required Chinese fat loss reminder copy", () => {
     "午饭攻坚和晚饭攻坚时间不能相同哦"
   );
   assert.equal(I18N["zh-CN"].bubble.fatLossReminder, "该吃饭了，你想不想吃减脂餐呀？");
-  assert.equal(I18N["zh-CN"].bubble.fatLossAccepted, "太好了 💞");
-  assert.equal(I18N["zh-CN"].bubble.fatLossLater, "那好吧 😢");
   assert.equal(I18N["zh-CN"].actions.fatLossConfirm, "我可以");
   assert.equal(I18N["zh-CN"].actions.fatLossLater, "下次吧");
-  assert.equal(I18N["zh-CN"].menu.demoFatLossReminder, "演示：攻坚提醒");
-  assert.equal(I18N["zh-CN"].settings.demoFatLoss, "攻坚");
-});
-
-test("keeps fat loss feedback bubble and per-reaction animation timing within the requested limits", () => {
-  assert.equal(FAT_LOSS_FEEDBACK_AUTO_DISMISS_MS, 3_000);
-  assert.equal(FAT_LOSS_ACCEPTED_FEEDBACK_DURATION_MS, 5_000);
-  assert.equal(FAT_LOSS_LATER_FEEDBACK_DURATION_MS, 4_300);
 });

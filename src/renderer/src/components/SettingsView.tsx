@@ -16,14 +16,16 @@ type SettingsCopy = ReturnType<typeof i18n>["settings"];
 function Row({
   label,
   hint,
+  className,
   control
 }: {
   label: string;
   hint?: string;
+  className?: string;
   control: JSX.Element;
 }): JSX.Element {
   return (
-    <div className="pref-row">
+    <div className={`pref-row${className ? ` ${className}` : ""}`}>
       <div className="pref-row__label">
         <span>{label}</span>
         {hint ? <small>{hint}</small> : null}
@@ -352,6 +354,7 @@ export function SettingsView(): JSX.Element {
         <h2 className="prefs__group-title">{labels.reminders}</h2>
         <Row
           label={labels.enableBreakReminder}
+          className="pref-row--join-next"
           control={
             <ToggleControl
               checked={draft.breakReminderEnabled}
@@ -362,6 +365,7 @@ export function SettingsView(): JSX.Element {
         />
         <Row
           label={labels.breakInterval}
+          className="pref-row--joined"
           control={
             <NumberControl
               value={draft.breakIntervalMinutes}
@@ -374,6 +378,7 @@ export function SettingsView(): JSX.Element {
         />
         <Row
           label={labels.enableHydrationReminder}
+          className="pref-row--join-next"
           control={
             <ToggleControl
               checked={draft.hydrationReminderEnabled}
@@ -384,6 +389,7 @@ export function SettingsView(): JSX.Element {
         />
         <Row
           label={labels.hydrationInterval}
+          className="pref-row--joined"
           control={
             <NumberControl
               value={draft.hydrationIntervalMinutes}
@@ -394,10 +400,11 @@ export function SettingsView(): JSX.Element {
             />
           }
         />
-        <div className="pref-block">
-          <span className="pref-block__label">{labels.fatLossReminder}</span>
+        <div className="pref-block pref-block--nested-section">
+          <h3 className="prefs__group-title prefs__group-title--nested">{labels.fatLossReminder}</h3>
           <Row
             label={labels.enableLunchFatLossReminder}
+            className="pref-row--join-next"
             control={
               <ToggleControl
                 checked={draft.lunchFatLossReminderEnabled}
@@ -408,6 +415,7 @@ export function SettingsView(): JSX.Element {
           />
           <Row
             label={labels.lunchFatLossTime}
+            className="pref-row--joined"
             control={
               <TimeControl
                 hour={draft.lunchFatLossReminderHour}
@@ -424,6 +432,7 @@ export function SettingsView(): JSX.Element {
           />
           <Row
             label={labels.enableDinnerFatLossReminder}
+            className="pref-row--join-next"
             control={
               <ToggleControl
                 checked={draft.dinnerFatLossReminderEnabled}
@@ -434,6 +443,7 @@ export function SettingsView(): JSX.Element {
           />
           <Row
             label={labels.dinnerFatLossTime}
+            className="pref-row--joined"
             control={
               <TimeControl
                 hour={draft.dinnerFatLossReminderHour}

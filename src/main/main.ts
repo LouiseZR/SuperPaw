@@ -26,6 +26,10 @@ import {
   HYDRATION_DRINKING_FEEDBACK_DURATION_MS
 } from "../shared/feedbackDurations";
 import { resolvePetAppearanceId } from "../shared/petAppearances";
+import {
+  canTriggerBreakReminder,
+  canTriggerHydrationReminder
+} from "../shared/reminderGuards";
 import { canTransientFeedbackResume } from "../shared/transientFeedback";
 import type {
   AppSnapshot,
@@ -878,9 +882,16 @@ function happyFeedback(message: string | null = pick(text().bubble.woof), after?
 }
 
 function triggerBreakReminder(fromDemo: boolean): void {
-  if (blockingMode === "focusWarning" || blockingMode === "breakRun") return;
-  if (!fromDemo && (focusActive || breakMutedToday)) {
-    scheduleReminderTimers();
+  const hasBlockingReminder = Boolean(blockingMode);
+  if (
+    !canTriggerBreakReminder({
+      blockingMode,
+      breakMutedToday,
+      focusActive,
+      fromDemo
+    })
+  ) {
+    if (!hasBlockingReminder) scheduleReminderTimers();
     return;
   }
   ensurePetWindowVisible();
@@ -901,8 +912,9 @@ function triggerBreakReminder(fromDemo: boolean): void {
 }
 
 function triggerHydrationReminder(fromDemo: boolean): void {
-  if (blockingMode || (!fromDemo && focusActive)) {
-    scheduleReminderTimers();
+  const hasBlockingReminder = Boolean(blockingMode);
+  if (!canTriggerHydrationReminder({ blockingMode, focusActive, fromDemo })) {
+    if (!hasBlockingReminder) scheduleReminderTimers();
     return;
   }
   ensurePetWindowVisible();

@@ -9,9 +9,7 @@ import {
 } from "../shared/constants";
 import { i18n, pick, resolveLanguage } from "../shared/i18n";
 import {
-  FAT_LOSS_ACCEPTED_FEEDBACK_DURATION_MS,
   FAT_LOSS_FEEDBACK_AUTO_DISMISS_MS,
-  FAT_LOSS_LATER_FEEDBACK_DURATION_MS,
   type FatLossReminderKind,
   getFatLossReminderTime,
   hasFatLossTimeConflict,
@@ -20,12 +18,7 @@ import {
   normalizeFatLossReminderSettings,
   resolveFatLossReminderMessage
 } from "../shared/fatLossReminder";
-import {
-  BREAK_MUTED_SAD_FEEDBACK_DURATION_MS,
-  HYDRATION_DONE_FEEDBACK_DURATION_MS,
-  HYDRATION_DRINKING_FEEDBACK_DURATION_MS
-} from "../shared/feedbackDurations";
-import { resolvePetAppearanceId } from "../shared/petAppearances";
+import { getPetAssetDurationMs, resolvePetAppearanceId } from "../shared/petAppearances";
 import {
   canTriggerBreakReminder,
   canTriggerHydrationReminder
@@ -73,7 +66,14 @@ type StoreSchema = {
 
 app.setName(APP_NAME);
 
-const HAPPY_FEEDBACK_DURATION_MS = 5_000;
+const FALLBACK_FEEDBACK_DURATION_MS: Partial<Record<PetState, number>> = {
+  happy: 5_000,
+  breakDone: 2_300,
+  sad: 4_300,
+  drinking: 4_600,
+  hydrationDone: 5_000,
+  focusDone: 2_900
+};
 
 const store = new Store<StoreSchema>({
   name: STORE_NAME,
@@ -257,6 +257,14 @@ function setPetFacing(next: PetFacing): void {
   if (petFacing === next) return;
   petFacing = next;
   publishSnapshot();
+}
+
+function feedbackDurationMs(state: PetState): number {
+  return (
+    getPetAssetDurationMs(getSettings().petAppearanceId, state) ??
+    FALLBACK_FEEDBACK_DURATION_MS[state] ??
+    5_000
+  );
 }
 
 function showBubble(bubble: SpeechBubble): void {
@@ -678,13 +686,13 @@ function finishBreakRun(): void {
   hideBubble();
   showBubble({ id: "break-run-complete", message: pick(text().bubble.breakRunComplete), autoDismissMs: 2200 });
   setPetState("breakDone");
+  const durationMs = feedbackDurationMs("breakDone");
   setTimeout(() => {
     if (!blockingMode && !focusActive) {
-      hideBubble();
       setPetState("idle");
       scheduleReminderTimers();
     }
-  }, 2300);
+  }, durationMs);
   publishSnapshot();
 }
 
@@ -868,17 +876,18 @@ function resumeLongTermState(): void {
 
 function happyFeedback(message: string | null = pick(text().bubble.woof), after?: () => void): void {
   if (blockingMode) return;
+  const durationMs = feedbackDurationMs("happy");
   const returnState = focusActive ? "focusGuard" : "idle";
   setPetState("happy");
   if (message) {
-    showBubble({ id: "happy", message, autoDismissMs: HAPPY_FEEDBACK_DURATION_MS - 100 });
+    showBubble({ id: "happy", message, autoDismissMs: Math.max(0, durationMs - 100) });
   }
   setTimeout(() => {
     if (!canTransientFeedbackResume(blockingMode, focusActive)) return;
     hideBubble();
     setPetState(returnState);
     after?.();
-  }, HAPPY_FEEDBACK_DURATION_MS);
+  }, durationMs);
 }
 
 function triggerBreakReminder(fromDemo: boolean): void {
@@ -956,11 +965,13 @@ function triggerFatLossReminder(kind: FatLossReminderKind, fromDemo: boolean): v
 }
 
 function finishFatLossReminder(kind: FatLossReminderKind, accepted: boolean): void {
+  const feedbackState: PetState = accepted ? "happy" : "sad";
+  const durationMs = feedbackDurationMs(feedbackState);
   blockingMode = null;
   hideBubble();
   scheduleFatLossReminder(kind);
   sendToAll("app:snapshot", snapshot());
-  setPetState(accepted ? "happy" : "sad");
+  setPetState(feedbackState);
   showBubble({
     id: accepted ? "fat-loss-accepted" : "fat-loss-later",
     message: accepted ? text().bubble.fatLossAccepted : text().bubble.fatLossLater,
@@ -968,10 +979,9 @@ function finishFatLossReminder(kind: FatLossReminderKind, accepted: boolean): vo
   });
   setTimeout(() => {
     if (blockingMode) return;
-    hideBubble();
     setPetState(focusActive ? "focusGuard" : "idle");
     sendToAll("app:snapshot", snapshot());
-  }, accepted ? FAT_LOSS_ACCEPTED_FEEDBACK_DURATION_MS : FAT_LOSS_LATER_FEEDBACK_DURATION_MS);
+  }, durationMs);
 }
 
 function triggerFocusWarning(rule?: string): void {
@@ -1036,6 +1046,7 @@ function stopFocusMode(completed: boolean): void {
   }));
   sendToAll("app:snapshot", snapshot());
   setPetState("focusDone");
+  const durationMs = feedbackDurationMs("focusDone");
   showBubble({
     id: "focus-complete",
     message: completed ? pick(text().bubble.focusComplete) : pick(text().bubble.focusCancelled),
@@ -1043,10 +1054,9 @@ function stopFocusMode(completed: boolean): void {
   });
   setTimeout(() => {
     if (!focusActive && !blockingMode) {
-      hideBubble();
       setPetState("idle");
     }
-  }, 2900);
+  }, durationMs);
   updateTrayMenu();
 }
 
@@ -1092,10 +1102,12 @@ function handleBubbleAction(actionId: string): void {
     sendToAll("app:snapshot", snapshot());
     setPetState("sad");
     showBubble({ id: "break-muted", message: pick(text().bubble.breakIgnore), autoDismissMs: 2600 });
-    setTimeout(resumeLongTermState, BREAK_MUTED_SAD_FEEDBACK_DURATION_MS);
+    setTimeout(resumeLongTermState, feedbackDurationMs("sad"));
     return;
   }
   if (actionId === "hydration:done") {
+    const drinkingDurationMs = feedbackDurationMs("drinking");
+    const hydrationDoneDurationMs = feedbackDurationMs("hydrationDone");
     updateStats((stats) => ({ ...stats, watersLogged: stats.watersLogged + 1 }));
     blockingMode = null;
     sendToAll("app:snapshot", snapshot());
@@ -1107,11 +1119,10 @@ function handleBubbleAction(actionId: string): void {
       showBubble({ id: "hydration-complete", message: pick(text().bubble.hydrationDone), autoDismissMs: 1800 });
       setTimeout(() => {
         if (!canTransientFeedbackResume(blockingMode, focusActive)) return;
-        hideBubble();
         setPetState(focusActive ? "focusGuard" : "idle");
         scheduleReminderTimers();
-      }, HYDRATION_DONE_FEEDBACK_DURATION_MS);
-    }, HYDRATION_DRINKING_FEEDBACK_DURATION_MS);
+      }, hydrationDoneDurationMs);
+    }, drinkingDurationMs);
     return;
   }
   if (actionId === "hydration:snooze") {

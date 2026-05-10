@@ -1,15 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-  HYDRATION_DONE_FEEDBACK_DURATION_MS,
-  HYDRATION_DRINKING_FEEDBACK_DURATION_MS
-} from "../src/shared/feedbackDurations.js";
+import { getPetAssetDurationMs } from "../src/shared/petAppearances.js";
 
-test("keeps the drinking feedback short after confirming hydration", () => {
-  assert.equal(HYDRATION_DRINKING_FEEDBACK_DURATION_MS, 4_600);
+test("uses the current pet asset duration for hydration drinking feedback", () => {
+  assert.equal(getPetAssetDurationMs("moon", "drinking"), 4_200);
+  assert.equal(getPetAssetDurationMs("zhangZhuangshi", "drinking"), 5_800);
 });
 
-test("keeps hydration done feedback long enough to finish the current animation", () => {
-  assert.equal(HYDRATION_DONE_FEEDBACK_DURATION_MS, 5_000);
+test("uses the current pet asset duration for hydration done feedback", () => {
+  assert.equal(getPetAssetDurationMs("moon", "hydrationDone"), 5_000);
+  assert.equal(getPetAssetDurationMs("zhangZhuangshi", "hydrationDone"), 2_200);
 });

@@ -21,8 +21,6 @@ export type FatLossReminderMessageSettings = Pick<Settings, "fatLossReminderMess
 
 export const FAT_LOSS_TIME_CONFLICT_MESSAGE = "午饭攻坚和晚饭攻坚时间不能相同哦";
 export const FAT_LOSS_FEEDBACK_AUTO_DISMISS_MS = 3_000;
-export const FAT_LOSS_ACCEPTED_FEEDBACK_DURATION_MS = 5_000;
-export const FAT_LOSS_LATER_FEEDBACK_DURATION_MS = 4_300;
 export const FAT_LOSS_REMINDER_MESSAGE_MAX_LENGTH = 20;
 
 function boundedInteger(value: number, min: number, max: number): number {

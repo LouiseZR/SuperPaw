@@ -18,8 +18,9 @@
 - 每个 GIF 四周要留出足够 padding，避免 CSS 上下浮动、跳跃、摇晃或镜像时被裁切。
 - 移动类素材默认应面朝右。小狗向左移动时，renderer 会用 CSS 镜像。
 - 长时间状态需要能自然循环，例如 `idle`、`focusGuard`、`sleeping`。
-- 短反馈状态可以更夸张，例如 `happy`、`sad`、`focusAlert`，但也要能被保持 1 到 3 秒而不突兀。
+- 短反馈状态可以更夸张，例如 `happy`、`sad`、`focusDone`，但也要能被保持 1 到 3 秒而不突兀。
 - 文件命名优先使用语义名称，例如 `idle.gif`、`break-running.gif`、`focus-guard.gif`。
+- 如果文件名里标了时长，例如 `5s27`，它只作为人工参考；代码以 manifest 里的 `durationMs` 和测试解析到的 GIF frame delay 为准。
 
 推荐的新宠物素材目录结构。每个状态目录里可以放 1 个或多个 GIF：
 
@@ -137,6 +138,21 @@ breakRunning: {
 
 renderer 会按这个间隔重新挂载图片，让 GIF 在进入停顿帧前重新开始播放。这个字段只应该用于修复有问题的 GIF，不要给正常无限循环素材滥用。
 
+## 短反馈时长
+
+短反馈状态可以在 manifest 里加 `durationMs`，表示这段动画作为反馈时至少展示多久。这个值应略大于 GIF 实际 frame delay 总和，目前建议保留约 100ms 到 250ms 的缓冲。
+
+需要按 `durationMs` 回到长期状态的短反馈包括：
+
+- `happy`
+- `breakDone`
+- `sad`
+- `drinking`
+- `hydrationDone`
+- `focusDone`
+
+不要用 `durationMs` 推进长期或阻塞状态，例如 `idle`、`sitting`、`sleeping`、`breakPrompt`、`hydrationPrompt`、`focusGuard`、`focusAlert`。`breakRunning` 由休息业务计时控制，专注模式由专注时长控制。
+
 ## 状态级 Fallback
 
 部分完成态可以选择不提供专门素材。当前 resolver 会按下面顺序找素材：
@@ -196,9 +212,10 @@ sad: {
 3. 为新宠物提供中英文名称，分别用于 `zh-CN` 和 `en`。
 4. 设置一个同宠物形象下的 fallback。
 5. 尽可能映射所有 `PetState`。
-6. 对不完全匹配的素材加 `isPlaceholder: true`。
-7. 打开 Settings，确认宠物形象下拉里出现新选项。
-8. 用 Demo 和基础操作走一遍：
+6. 为短反馈状态设置 `durationMs`。
+7. 对不完全匹配的素材加 `isPlaceholder: true`。
+8. 打开 Settings，确认宠物形象下拉里出现新选项。
+9. 用 Demo 和基础操作走一遍：
    - Demo Break
    - Demo Hydration
    - Demo Focus Warning
@@ -228,21 +245,19 @@ export const PET_APPEARANCES = {
       },
       sitting: { path: "pet_assets/example/sitting/sitting.gif" },
       happy: {
-        path: [
-          "pet_assets/example/happy/happy-1.gif",
-          "pet_assets/example/happy/happy-2.gif"
-        ]
+        path: "pet_assets/example/happy/happy.gif",
+        durationMs: 2200
       },
       breakPrompt: { path: "pet_assets/example/breakPrompt/break-prompt.gif" },
       breakRunning: { path: "pet_assets/example/breakRunning/break-running.gif" },
-      breakDone: { path: "pet_assets/example/breakDone/break-done.gif" },
+      breakDone: { path: "pet_assets/example/breakDone/break-done.gif", durationMs: 1800 },
       hydrationPrompt: { path: "pet_assets/example/hydrationPrompt/hydration-prompt.gif" },
-      drinking: { path: "pet_assets/example/drinking/drinking.gif" },
-      hydrationDone: { path: "pet_assets/example/hydrationDone/hydration-done.gif" },
+      drinking: { path: "pet_assets/example/drinking/drinking.gif", durationMs: 4100 },
+      hydrationDone: { path: "pet_assets/example/hydrationDone/hydration-done.gif", durationMs: 2300 },
       focusGuard: { path: "pet_assets/example/focusGuard/focus-guard.gif" },
       focusAlert: { path: "pet_assets/example/focusAlert/focus-alert.gif" },
-      focusDone: { path: "pet_assets/example/focusDone/focus-done.gif" },
-      sad: { path: "pet_assets/example/sad/sad.gif" },
+      focusDone: { path: "pet_assets/example/focusDone/focus-done.gif", durationMs: 2300 },
+      sad: { path: "pet_assets/example/sad/sad.gif", durationMs: 3300 },
       sleeping: { path: "pet_assets/example/sleeping/sleeping.gif" }
     }
   }
@@ -255,6 +270,7 @@ export const PET_APPEARANCES = {
 
 - 宠物窗口背景保持透明。
 - 每个 manifest 里映射的 GIF 都能在 dev 和 build 中加载。
+- 每个短反馈状态的 `durationMs` 覆盖实际 GIF 时长，且缓冲不要过长。
 - fallback 来自同一个宠物形象。
 - `breakRunning` 向左镜像时看起来合理。
 - 语音气泡不会遮住宠物最关键的身体或表情。
@@ -275,3 +291,4 @@ export const PET_APPEARANCES = {
 | Appearance ID | 名称 | 说明 |
 | --- | --- | --- |
 | `moon` | 溶溶月 / Moon | 默认内置宠物。素材位于 `pet_assets/溶溶月/`，部分预留状态仍使用 placeholder 或状态级 fallback。 |
+| `zhangZhuangshi` | 张壮实 / Zhang Zhuangshi | 新增内置宠物。素材位于 `pet_assets/张壮实/`，部分完成态使用同宠物 placeholder。 |

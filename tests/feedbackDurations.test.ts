@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { BREAK_MUTED_SAD_FEEDBACK_DURATION_MS } from "../src/shared/feedbackDurations.js";
+import { getPetAssetDurationMs } from "../src/shared/petAppearances.js";
 
-test("keeps break mute sad feedback short", () => {
-  assert.equal(BREAK_MUTED_SAD_FEEDBACK_DURATION_MS, 4_300);
+test("uses the current pet asset duration for sad feedback", () => {
+  assert.equal(getPetAssetDurationMs("moon", "sad"), 4_200);
+  assert.equal(getPetAssetDurationMs("zhangZhuangshi", "sad"), 3_900);
 });

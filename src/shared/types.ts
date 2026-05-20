@@ -16,6 +16,7 @@ export type PetState =
   | "hydrationDone"
   | "focusGuard"
   | "focusAlert"
+  | "antiAddictionAlert"
   | "focusDone"
   | "sad"
   | "sleeping";
@@ -31,6 +32,11 @@ export type SpeechBubble = {
   message: string;
   actions?: BubbleAction[];
   autoDismissMs?: number;
+};
+
+export type ActiveWindowInfo = {
+  appName: string;
+  windowTitle: string;
 };
 
 export type BlockingMode = "break" | "breakRun" | "hydration" | "fatLoss" | "focusWarning" | null;
@@ -55,6 +61,14 @@ export type Settings = {
   distractionGraceSeconds: number;
   distractionBlockedApps: string[];
   distractionBlockedKeywords: string[];
+  antiAddictionEnabled: boolean;
+  antiAddictionStartHour: number;
+  antiAddictionStartMinute: number;
+  antiAddictionEndHour: number;
+  antiAddictionEndMinute: number;
+  antiAddictionBlockedApps: string[];
+  antiAddictionBlockedKeywords: string[];
+  antiAddictionWarningMessage: string;
 };
 
 export type TodayStats = {
@@ -103,7 +117,10 @@ export type DemoTrigger =
   | "hydration"
   | "fatLoss"
   | "focusWarning"
+  | "antiAddiction"
   | "happy";
+
+export type AntiAddictionAction = "ack" | "snooze" | "allow";
 
 export type RendererEventMap = {
   "pet:set-state": PetState;

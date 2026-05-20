@@ -8,9 +8,12 @@
     "rootDir": "."
   },
   "include": [
+    "src/shared/antiAddiction.ts",
+    "src/shared/antiAddictionOverlay.ts",
     "src/shared/fatLossReminder.ts",
     "src/shared/petAppearances.ts",
     "src/shared/reminderGuards.ts",
+    "src/shared/textInputDraft.ts",
     "src/shared/transientFeedback.ts",
     "src/main/trayIconPixels.ts",
     "tests/**/*.ts"

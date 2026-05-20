@@ -54,7 +54,15 @@ export const DEFAULT_SETTINGS: Settings = {
     "哔哩哔哩",
     "虎扑",
     "贴吧"
-  ]
+  ],
+  antiAddictionEnabled: false,
+  antiAddictionStartHour: 22,
+  antiAddictionStartMinute: 0,
+  antiAddictionEndHour: 23,
+  antiAddictionEndMinute: 0,
+  antiAddictionBlockedApps: [],
+  antiAddictionBlockedKeywords: [],
+  antiAddictionWarningMessage: ""
 };
 
 export function todayKey(date = new Date()): string {

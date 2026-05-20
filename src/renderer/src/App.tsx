@@ -1,5 +1,6 @@
 import type { JSX } from "react";
 import { i18n } from "../../shared/i18n";
+import { AntiAddictionOverlayView } from "./components/AntiAddictionOverlayView";
 import { PetView } from "./components/PetView";
 import { SettingsView } from "./components/SettingsView";
 import { superpawApi } from "./superpawApi";
@@ -24,5 +25,6 @@ export default function App(): JSX.Element {
 
   const route = window.location.hash.replace("#", "");
   if (route === "settings") return <SettingsView />;
+  if (route === "anti-addiction") return <AntiAddictionOverlayView />;
   return <PetView />;
 }

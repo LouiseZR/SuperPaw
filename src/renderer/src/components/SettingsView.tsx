@@ -1,5 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { JSX, ReactNode } from "react";
+import {
+  canSaveAntiAddictionSettings,
+  hasAntiAddictionTimeConflict,
+  normalizeAntiAddictionWarningMessage
+} from "../../../shared/antiAddiction";
 import {
   hasFatLossTimeConflict,
   normalizeFatLossReminderMessage,
@@ -7,6 +12,7 @@ import {
 } from "../../../shared/fatLossReminder";
 import { i18n, LANGUAGE_OPTIONS, resolveLanguage } from "../../../shared/i18n";
 import { petAppearanceOptions, resolvePetAppearanceId } from "../../../shared/petAppearances";
+import { resolveTextInputDraftChange } from "../../../shared/textInputDraft";
 import type { DemoTrigger, PetAppearanceId, Settings } from "../../../shared/types";
 import { getPetAsset } from "../assets";
 import { distractionHelp, formatDistractionState, formatTimer, formatTimestamp, localeFor } from "../format";
@@ -154,19 +160,45 @@ function TimeControl({
 function TextControl({
   value,
   placeholder,
+  normalize,
   onChange
 }: {
   value: string;
   placeholder: string;
+  normalize: (value: string) => string;
   onChange: (next: string) => void;
 }): JSX.Element {
+  const [draftValue, setDraftValue] = useState(value);
+  const isComposingRef = useRef(false);
+
+  useEffect(() => {
+    if (!isComposingRef.current) setDraftValue(value);
+  }, [value]);
+
+  function applyDraftChange(nextValue: string, isComposing: boolean): void {
+    const next = resolveTextInputDraftChange(nextValue, { isComposing, normalize });
+    setDraftValue(next.draftValue);
+    if (next.committedValue !== null) onChange(next.committedValue);
+  }
+
   return (
     <input
       className="pref-text-input"
       placeholder={placeholder}
       type="text"
-      value={value}
-      onChange={(event) => onChange(normalizeFatLossReminderMessage(event.target.value))}
+      value={draftValue}
+      onChange={(event) => applyDraftChange(event.currentTarget.value, isComposingRef.current)}
+      onCompositionStart={() => {
+        isComposingRef.current = true;
+      }}
+      onCompositionEnd={(event) => {
+        isComposingRef.current = false;
+        applyDraftChange(event.currentTarget.value, false);
+      }}
+      onBlur={(event) => {
+        isComposingRef.current = false;
+        applyDraftChange(event.currentTarget.value, false);
+      }}
     />
   );
 }
@@ -284,6 +316,8 @@ export function SettingsView(): JSX.Element {
   const language = resolveLanguage(draft.language);
   const labels = i18n(language).settings;
   const fatLossTimeConflict = hasFatLossTimeConflict(draft);
+  const antiAddictionTimeConflict = hasAntiAddictionTimeConflict(draft);
+  const canSaveSettings = !fatLossTimeConflict && canSaveAntiAddictionSettings(draft);
 
   const petAvatar = useMemo(
     () => getPetAsset(resolvePetAppearanceId(draft.petAppearanceId), "happy"),
@@ -296,13 +330,13 @@ export function SettingsView(): JSX.Element {
   }, [savedSettingsKey, settings]);
 
   useEffect(() => {
-    if (!settingsDirty || fatLossTimeConflict) return;
+    if (!settingsDirty || !canSaveSettings) return;
     const timer = window.setTimeout(() => {
       window.superpaw.updateSettings(draft);
       setSettingsDirty(false);
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [draft, fatLossTimeConflict, settingsDirty]);
+  }, [draft, canSaveSettings, settingsDirty]);
 
   function updateDraft(partial: Partial<Settings>): void {
     setDraft((current) => ({ ...current, ...partial }));
@@ -429,6 +463,7 @@ export function SettingsView(): JSX.Element {
               <TextControl
                 value={draft.fatLossReminderMessage}
                 placeholder={labels.customFatLossReminderMessagePlaceholder}
+                normalize={normalizeFatLossReminderMessage}
                 onChange={(fatLossReminderMessage) => updateDraft({ fatLossReminderMessage })}
               />
             }
@@ -575,6 +610,94 @@ export function SettingsView(): JSX.Element {
         </div>
       </section>
 
+      <section className="prefs__group">
+        <h2 className="prefs__group-title">{labels.antiAddiction}</h2>
+        <Row
+          label={labels.enableAntiAddiction}
+          control={
+            <ToggleControl
+              checked={draft.antiAddictionEnabled}
+              onChange={(antiAddictionEnabled) => updateDraft({ antiAddictionEnabled })}
+              ariaLabel={labels.enableAntiAddiction}
+            />
+          }
+        />
+        <Row
+          label={labels.antiAddictionStartTime}
+          className="pref-row--join-next"
+          control={
+            <TimeControl
+              hour={draft.antiAddictionStartHour}
+              minute={draft.antiAddictionStartMinute}
+              labels={labels}
+              onChange={({ hour, minute }) =>
+                updateDraft({
+                  antiAddictionStartHour: hour,
+                  antiAddictionStartMinute: minute
+                })
+              }
+            />
+          }
+        />
+        <Row
+          label={labels.antiAddictionEndTime}
+          className="pref-row--joined"
+          control={
+            <TimeControl
+              hour={draft.antiAddictionEndHour}
+              minute={draft.antiAddictionEndMinute}
+              labels={labels}
+              onChange={({ hour, minute }) =>
+                updateDraft({
+                  antiAddictionEndHour: hour,
+                  antiAddictionEndMinute: minute
+                })
+              }
+            />
+          }
+        />
+        {antiAddictionTimeConflict ? (
+          <p className="pref-alert" role="alert">
+            {labels.antiAddictionTimeConflict}
+          </p>
+        ) : null}
+        <Row
+          label={labels.antiAddictionBlockedApps}
+          control={
+            <ChipsControl
+              value={draft.antiAddictionBlockedApps}
+              labels={labels}
+              onChange={(antiAddictionBlockedApps) => updateDraft({ antiAddictionBlockedApps })}
+            />
+          }
+        />
+        <Row
+          label={labels.antiAddictionBlockedKeywords}
+          control={
+            <ChipsControl
+              value={draft.antiAddictionBlockedKeywords}
+              labels={labels}
+              onChange={(antiAddictionBlockedKeywords) =>
+                updateDraft({ antiAddictionBlockedKeywords })
+              }
+            />
+          }
+        />
+        <Row
+          label={labels.antiAddictionWarningMessage}
+          control={
+            <TextControl
+              value={draft.antiAddictionWarningMessage}
+              placeholder={labels.antiAddictionWarningMessagePlaceholder}
+              normalize={normalizeAntiAddictionWarningMessage}
+              onChange={(antiAddictionWarningMessage) =>
+                updateDraft({ antiAddictionWarningMessage })
+              }
+            />
+          }
+        />
+      </section>
+
       {!window.superpaw.isPackaged && (
         <section className="prefs__group">
           <h2 className="prefs__group-title">{labels.testTools}</h2>
@@ -583,6 +706,7 @@ export function SettingsView(): JSX.Element {
             <DemoChip trigger="hydration" label={labels.demoWater} />
             <DemoChip trigger="fatLoss" label={labels.demoFatLoss} />
             <DemoChip trigger="focusWarning" label={labels.demoFocusWarning} />
+            <DemoChip trigger="antiAddiction" label={labels.demoAntiAddiction} />
             <DemoChip trigger="happy" label={labels.demoHappy} />
             <button type="button" className="pref-chip-button" onClick={window.superpaw.resetToday}>
               {labels.resetToday}

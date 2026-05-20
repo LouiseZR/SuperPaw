@@ -82,9 +82,12 @@ test("keeps the required Chinese fat loss reminder copy", () => {
   assert.equal(I18N["zh-CN"].actions.fatLossLater, "下次吧");
 });
 
-test("normalizes custom fat loss reminder message to at most 20 characters", () => {
+test("normalizes custom fat loss reminder message to at most 30 characters", () => {
   assert.equal(normalizeFatLossReminderMessage("  今天认真吃减脂餐  "), "今天认真吃减脂餐");
-  assert.equal(normalizeFatLossReminderMessage("1234567890123456789012345"), "12345678901234567890");
+  assert.equal(
+    normalizeFatLossReminderMessage("12345678901234567890123456789012345"),
+    "123456789012345678901234567890"
+  );
 });
 
 test("resolves custom fat loss reminder message before falling back to default copy", () => {

@@ -13,6 +13,12 @@ export type HydrationReminderGuardInput = {
   fromDemo: boolean;
 };
 
+export type FocusWarningGuardInput = {
+  blockingMode: BlockingMode;
+  antiAddictionOverlayOpen: boolean;
+  antiAddictionTriggered: boolean;
+};
+
 export function canTriggerBreakReminder({
   blockingMode,
   breakMutedToday,
@@ -31,5 +37,19 @@ export function canTriggerHydrationReminder({
 }: HydrationReminderGuardInput): boolean {
   if (blockingMode) return false;
   if (!fromDemo && focusActive) return false;
+  return true;
+}
+
+export function canAntiAddictionOverrideBlockingMode(blockingMode: BlockingMode): boolean {
+  return blockingMode !== "breakRun";
+}
+
+export function canTriggerFocusWarning({
+  blockingMode,
+  antiAddictionOverlayOpen,
+  antiAddictionTriggered
+}: FocusWarningGuardInput): boolean {
+  if (blockingMode === "breakRun") return false;
+  if (antiAddictionOverlayOpen || antiAddictionTriggered) return false;
   return true;
 }

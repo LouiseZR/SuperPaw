@@ -51,6 +51,8 @@ pet_assets/<pet-id>/
     focus-guard-2.gif
   focusAlert/
     focus-alert.gif
+  antiAddictionAlert/
+    anti-addiction-alert.gif
   focusDone/
     focus-done.gif
   sad/
@@ -63,7 +65,7 @@ pet_assets/<pet-id>/
 
 ## 状态契约
 
-`PetState` 定义在 `src/shared/types.ts`。每个宠物形象最终都可以为下面 14 个状态准备素材。
+`PetState` 定义在 `src/shared/types.ts`。每个宠物形象最终都可以为下面 15 个状态准备素材。
 
 | 状态 | 什么时候触发 | 动画意图 | 素材要求 |
 | --- | --- | --- | --- |
@@ -78,6 +80,7 @@ pet_assets/<pet-id>/
 | `hydrationDone` | 喝水确认后的完成反馈。 | 补水成功、清爽、满足、健康感。 | 如果缺失会自动 fallback 到 `happy`。 |
 | `focusGuard` | 专注模式启动、用户点“回去工作”后触发。 | 守卫、警觉、工作中、认真盯着、帮用户守住专注。 | 这是专注模式的核心形象，要坚定但不要吓人。 |
 | `focusAlert` | 专注期间检测到用户分心时触发，直到用户选择“回去工作”或结束专注。 | 提醒、警觉、叫醒、轻微施压。 | 要比 `focusGuard` 更有注意力，但不要过度负面。CSS 会加轻微 alert 动效。 |
+| `antiAddictionAlert` | 防沉迷在生效时间内命中屏蔽应用或关键词时，在独立 overlay 中触发。 | 更强的介入、阻止继续沉迷、但仍保留陪伴感。 | 接近全屏展示，透明背景，主体要能在大尺寸下保持清晰。缺失时 fallback 到 `focusAlert`，再 fallback 到同宠物默认素材。 |
 | `focusDone` | 专注完成或手动结束后的反馈。 | 守护完成、放松、认可、庆祝。 | 如果缺失会自动 fallback 到 `happy`。 |
 | `sad` | 用户选择今天不再休息提醒时触发。未来也可用于长时间忽略、低活跃、负向反馈或关怀场景。 | 难过、担心、委屈、轻微失落。 | 不要过度敌意，整体仍然是陪伴感。 |
 | `sleeping` | 预留状态。未来可用于夜间、长时间 idle、勿扰、休眠。当前主流程还没有完整接入。 | 睡觉、休息、晚安、低能量循环。 | 有真实素材最好，没有则用同宠物 placeholder。 |
@@ -99,6 +102,7 @@ pet_assets/<pet-id>/
 | 确认喝水 | `drinking`，然后 `hydrationDone`，再回到长期状态 |
 | 开始专注 | `focusGuard` |
 | 分心警告 | `focusAlert`，同时显示警告气泡 |
+| 防沉迷提醒 | `antiAddictionAlert`，在独立 overlay 中显示角色台词和三个操作按钮 |
 | 回去工作 | `focusGuard` |
 | 结束或完成专注 | `focusDone`，然后回到 `idle` |
 | Demo Happy | `happy` |
@@ -108,7 +112,7 @@ pet_assets/<pet-id>/
 给一个新宠物形象准备素材时，建议按这个顺序补齐：
 
 1. 核心循环：`idle`、`sitting`
-2. 核心产品流程：`breakPrompt`、`breakRunning`、`hydrationPrompt`、`drinking`、`focusGuard`、`focusAlert`、`happy`
+2. 核心产品流程：`breakPrompt`、`breakRunning`、`hydrationPrompt`、`drinking`、`focusGuard`、`focusAlert`、`antiAddictionAlert`、`happy`
 3. 完成反馈 polish：`breakDone`、`hydrationDone`、`focusDone`
 4. 负反馈和预留状态：`sad`、`sleeping`
 5. fallback：一个属于同一宠物形象的中性 GIF
@@ -168,6 +172,7 @@ renderer 会按这个间隔重新挂载图片，让 GIF 在进入停顿帧前重
 | `breakDone` | `happy` |
 | `hydrationDone` | `happy` |
 | `focusDone` | `happy` |
+| `antiAddictionAlert` | `focusAlert` |
 
 例如某个宠物没有 `hydrationDone`，但有 `happy`，喝水完成时会显示 `happy`。如果连 `happy` 也没有，才会显示该宠物自己的 `fallback`。
 
@@ -256,6 +261,7 @@ export const PET_APPEARANCES = {
       hydrationDone: { path: "pet_assets/example/hydrationDone/hydration-done.gif", durationMs: 2300 },
       focusGuard: { path: "pet_assets/example/focusGuard/focus-guard.gif" },
       focusAlert: { path: "pet_assets/example/focusAlert/focus-alert.gif" },
+      antiAddictionAlert: { path: "pet_assets/example/antiAddictionAlert/anti-addiction-alert.gif" },
       focusDone: { path: "pet_assets/example/focusDone/focus-done.gif", durationMs: 2300 },
       sad: { path: "pet_assets/example/sad/sad.gif", durationMs: 3300 },
       sleeping: { path: "pet_assets/example/sleeping/sleeping.gif" }
@@ -278,6 +284,7 @@ export const PET_APPEARANCES = {
 - 切换状态时宠物不会突然大幅跳动、缩放或偏移。
 - Demo Break 会依次看到 `breakPrompt`、`breakRunning`、`breakDone`。
 - Demo Hydration 会依次看到 `hydrationPrompt`、`drinking`、`hydrationDone`。
+- Demo Anti-addiction 会打开独立 overlay，显示 `antiAddictionAlert`；缺失时显示同宠物的 `focusAlert`。
 - Focus Mode 会显示 `focusGuard`。
 - Demo Focus Warning 会显示 `focusAlert`。
 - Stop Focus 会显示 `focusDone`。

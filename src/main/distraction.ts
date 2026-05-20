@@ -1,10 +1,5 @@
 import { execFile } from "node:child_process";
-import type { Settings } from "../shared/types";
-
-export type ActiveWindowInfo = {
-  appName: string;
-  windowTitle: string;
-};
+import type { ActiveWindowInfo, Settings } from "../shared/types";
 
 const IGNORED_DISTRACTION_APPS = ["SuperPaw", "Electron"];
 

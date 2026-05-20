@@ -20,6 +20,7 @@ const zhang = (state: string, name: string): string => `pet_assets/张壮实/${s
 const STATE_FALLBACKS: Partial<Record<PetState, PetState>> = {
   breakDone: "happy",
   hydrationDone: "happy",
+  antiAddictionAlert: "focusAlert",
   focusDone: "happy"
 };
 
@@ -168,6 +169,10 @@ export function petAppearanceOptions(language: Language): Array<{ value: PetAppe
     value: appearance.id,
     label: appearance.label[language]
   }));
+}
+
+export function getPetAppearanceLabel(appearanceId: PetAppearanceId, language: Language): string {
+  return PET_APPEARANCES[resolvePetAppearanceId(appearanceId)]?.label[language] ?? "SuperPaw";
 }
 
 export function getPetAssetDefinition(

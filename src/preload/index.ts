@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type {
   AppSnapshot,
+  AntiAddictionAction,
   DemoTrigger,
   PetState,
   Settings,
@@ -27,6 +28,8 @@ const api = {
   updateSettings: (settings: Partial<Settings>): void =>
     ipcRenderer.send("settings:update", settings),
   triggerDemo: (trigger: DemoTrigger): void => ipcRenderer.send("demo:trigger", trigger),
+  antiAddictionAction: (action: AntiAddictionAction): void =>
+    ipcRenderer.send("anti-addiction:action", action),
   isPackaged: !process.defaultApp,
   assetUrl: (relativePath: string): string => {
     return `superpaw-asset://asset/${encodeURIComponent(relativePath)}`;

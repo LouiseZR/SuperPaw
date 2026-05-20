@@ -1,7 +1,27 @@
 import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { app, BrowserWindow, ipcMain, Menu, nativeTheme, net, protocol, screen, Tray } from "electron";
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  Menu,
+  nativeTheme,
+  net,
+  powerMonitor,
+  protocol,
+  screen,
+  Tray
+} from "electron";
 import Store from "electron-store";
+import {
+  canSaveAntiAddictionSettings,
+  getAntiAddictionActionEffect,
+  getAntiAddictionDetectionDecision,
+  hasAntiAddictionControlChange,
+  normalizeAntiAddictionSettings,
+  shouldTriggerAntiAddictionOverlay
+} from "../shared/antiAddiction";
+import { calculateAntiAddictionOverlayBounds } from "../shared/antiAddictionOverlay";
 import {
   createEmptyStats,
   DEFAULT_SETTINGS,
@@ -20,11 +40,15 @@ import {
 } from "../shared/fatLossReminder";
 import { getPetAssetDurationMs, resolvePetAppearanceId } from "../shared/petAppearances";
 import {
+  canAntiAddictionOverrideBlockingMode,
   canTriggerBreakReminder,
+  canTriggerFocusWarning,
   canTriggerHydrationReminder
 } from "../shared/reminderGuards";
 import { canTransientFeedbackResume } from "../shared/transientFeedback";
 import type {
+  ActiveWindowInfo,
+  AntiAddictionAction,
   AppSnapshot,
   BlockingMode,
   DistractionStatus,
@@ -37,6 +61,8 @@ import type {
   TodayStats
 } from "../shared/types";
 import {
+  ANTI_ADDICTION_CHECK_INTERVAL_MS,
+  ANTI_ADDICTION_OVERLAY_MARGIN_PX,
   APP_NAME,
   BREAK_RUN_DURATION_MS,
   BREAK_RUN_TICK_MS,
@@ -86,6 +112,7 @@ const store = new Store<StoreSchema>({
 
 let petWindow: BrowserWindow | null = null;
 let settingsWindow: BrowserWindow | null = null;
+let antiAddictionWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let petState: PetState = "idle";
 let petFacing: PetFacing = "right";
@@ -102,6 +129,7 @@ let dinnerFatLossTimer: NodeJS.Timeout | null = null;
 let focusTimer: NodeJS.Timeout | null = null;
 let distractionTimer: NodeJS.Timeout | null = null;
 let distractionStartupTimer: NodeJS.Timeout | null = null;
+let antiAddictionTimer: NodeJS.Timeout | null = null;
 let breakDueAt: number | null = null;
 let hydrationDueAt: number | null = null;
 let lunchFatLossDueAt: number | null = null;
@@ -114,6 +142,11 @@ let breakRunVelocity: PetPosition = { x: 0, y: 0 };
 let breakRunFormatter: ((seconds: number) => string) | null = null;
 let nextBreakRunTurnAt = 0;
 let breakMutedToday = false;
+let antiAddictionCooldownUntil: number | null = null;
+let antiAddictionAllowedCycleStartAt: number | null = null;
+let antiAddictionOverlayOpen = false;
+let antiAddictionChecking = false;
+let appIsQuitting = false;
 let dragOffset: PetPosition = { x: 0, y: 0 };
 let distractionStatus: DistractionStatus = {
   state: "idle",
@@ -127,12 +160,14 @@ let distractionStatus: DistractionStatus = {
 
 function getSettings(): Settings {
   const stored = store.get("settings");
-  return normalizeFatLossReminderSettings({
-    ...DEFAULT_SETTINGS,
-    ...stored,
-    language: resolveLanguage(stored.language),
-    petAppearanceId: resolvePetAppearanceId(stored.petAppearanceId)
-  });
+  return normalizeAntiAddictionSettings(
+    normalizeFatLossReminderSettings({
+      ...DEFAULT_SETTINGS,
+      ...stored,
+      language: resolveLanguage(stored.language),
+      petAppearanceId: resolvePetAppearanceId(stored.petAppearanceId)
+    })
+  );
 }
 
 function text(): ReturnType<typeof i18n> {
@@ -140,20 +175,28 @@ function text(): ReturnType<typeof i18n> {
 }
 
 function setSettings(next: Settings): void {
-  const normalized = normalizeFatLossReminderSettings({
-    ...next,
-    language: resolveLanguage(next.language),
-    petAppearanceId: resolvePetAppearanceId(next.petAppearanceId)
-  });
-  if (hasFatLossTimeConflict(normalized)) {
+  const previous = getSettings();
+  const normalized = normalizeAntiAddictionSettings(
+    normalizeFatLossReminderSettings({
+      ...next,
+      language: resolveLanguage(next.language),
+      petAppearanceId: resolvePetAppearanceId(next.petAppearanceId)
+    })
+  );
+  if (hasFatLossTimeConflict(normalized) || !canSaveAntiAddictionSettings(normalized)) {
     sendToAll("settings:updated", getSettings());
     return;
   }
   store.set("settings", normalized);
   sendToAll("settings:updated", normalized);
   settingsWindow?.setTitle(`${APP_NAME} ${text().menu.settings}`);
+  const antiAddictionControlChanged = hasAntiAddictionControlChange(previous, normalized);
+  if (antiAddictionControlChanged || !normalized.antiAddictionEnabled) {
+    resetAntiAddictionRuntimeState({ closeOverlay: !normalized.antiAddictionEnabled });
+  }
   scheduleReminderTimers();
   scheduleDistractionDetection();
+  scheduleAntiAddictionDetection();
   updateTrayMenu();
 }
 
@@ -242,6 +285,9 @@ function sendToAll<T>(channel: string, payload?: T): void {
   if (settingsWindow && !settingsWindow.isDestroyed()) {
     settingsWindow.webContents.send(channel, payload);
   }
+  if (antiAddictionWindow && !antiAddictionWindow.isDestroyed()) {
+    antiAddictionWindow.webContents.send(channel, payload);
+  }
 }
 
 function publishSnapshot(): void {
@@ -283,13 +329,72 @@ function hideBubble(): void {
   sendToPet("pet:hide-bubble");
 }
 
-function rendererUrl(route: "pet" | "settings"): string {
+function antiAddictionDecision(now: Date, currentSettings = getSettings()) {
+  return getAntiAddictionDetectionDecision(now, {
+    settings: currentSettings,
+    overlayOpen: antiAddictionOverlayOpen,
+    cooldownUntil: antiAddictionCooldownUntil,
+    allowedCycleStartAt: antiAddictionAllowedCycleStartAt,
+    blockingMode
+  });
+}
+
+function prepareForAntiAddictionOverlay(): boolean {
+  if (!canAntiAddictionOverrideBlockingMode(blockingMode)) return false;
+
+  const interruptedMode = blockingMode;
+  hideBubble();
+
+  if (interruptedMode) {
+    blockingMode = null;
+    setPetState(focusActive ? "focusGuard" : "idle");
+    if (
+      interruptedMode === "break" ||
+      interruptedMode === "hydration" ||
+      interruptedMode === "fatLoss"
+    ) {
+      scheduleReminderTimers();
+    } else {
+      publishSnapshot();
+    }
+  }
+
+  return true;
+}
+
+function tryShowAntiAddictionOverlayForActiveWindow(
+  activeWindow: ActiveWindowInfo,
+  now: Date,
+  currentSettings = getSettings(),
+  updateStatusOnMiss = false
+): boolean {
+  const decision = antiAddictionDecision(now, currentSettings);
+  if (!decision.shouldReadActiveWindow) return false;
+
+  const match = shouldTriggerAntiAddictionOverlay(activeWindow, currentSettings);
+  if (updateStatusOnMiss || match) {
+    setDistractionStatus({
+      state: "watching",
+      activeApp: activeWindow.appName,
+      activeWindowTitle: activeWindow.windowTitle,
+      matchedRule: match ? `${match.kind}:${match.rule}` : null,
+      lastCheckedAt: now.getTime(),
+      error: null
+    });
+  }
+  if (!match || !prepareForAntiAddictionOverlay()) return false;
+
+  showAntiAddictionOverlay();
+  return true;
+}
+
+function rendererUrl(route: "pet" | "settings" | "anti-addiction"): string {
   const devServer = process.env.ELECTRON_RENDERER_URL;
   if (devServer) return `${devServer}#${route}`;
   return RENDERER_HTML_PATH;
 }
 
-function loadRenderer(win: BrowserWindow, route: "pet" | "settings"): void {
+function loadRenderer(win: BrowserWindow, route: "pet" | "settings" | "anti-addiction"): void {
   const devServer = process.env.ELECTRON_RENDERER_URL;
   if (devServer) {
     void win.loadURL(rendererUrl(route));
@@ -432,6 +537,82 @@ function createSettingsWindow(): void {
   });
 }
 
+function antiAddictionOverlayBounds(): Electron.Rectangle {
+  return calculateAntiAddictionOverlayBounds({
+    workArea: screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea,
+    margin: ANTI_ADDICTION_OVERLAY_MARGIN_PX,
+    minimumWidth: 320,
+    minimumHeight: 240
+  });
+}
+
+function showAntiAddictionOverlay(): void {
+  antiAddictionOverlayOpen = true;
+  if (antiAddictionWindow && !antiAddictionWindow.isDestroyed()) {
+    antiAddictionWindow.show();
+    antiAddictionWindow.focus();
+    publishSnapshot();
+    return;
+  }
+
+  const bounds = antiAddictionOverlayBounds();
+  antiAddictionWindow = new BrowserWindow({
+    ...bounds,
+    transparent: true,
+    frame: false,
+    resizable: false,
+    movable: false,
+    show: false,
+    skipTaskbar: true,
+    hasShadow: false,
+    backgroundColor: "#00000000",
+    alwaysOnTop: true,
+    webPreferences: {
+      preload: PRELOAD_PATH,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+      webSecurity: !IS_DEV
+    }
+  });
+
+  antiAddictionWindow.setAlwaysOnTop(true, process.platform === "darwin" ? "screen-saver" : "normal");
+  if (process.platform === "darwin") {
+    antiAddictionWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  }
+  loadRenderer(antiAddictionWindow, "anti-addiction");
+  antiAddictionWindow.once("ready-to-show", () => {
+    antiAddictionWindow?.show();
+    publishSnapshot();
+  });
+  antiAddictionWindow.on("closed", () => {
+    antiAddictionWindow = null;
+    antiAddictionOverlayOpen = false;
+    publishSnapshot();
+    if (appIsQuitting) return;
+    scheduleAntiAddictionDetection();
+  });
+}
+
+function closeAntiAddictionOverlay(): void {
+  antiAddictionOverlayOpen = false;
+  if (antiAddictionWindow && !antiAddictionWindow.isDestroyed()) {
+    antiAddictionWindow.close();
+    return;
+  }
+  antiAddictionWindow = null;
+  publishSnapshot();
+}
+
+function resetAntiAddictionRuntimeState(options: { closeOverlay: boolean }): void {
+  clearAntiAddictionTimer();
+  antiAddictionCooldownUntil = null;
+  antiAddictionAllowedCycleStartAt = null;
+  if (options.closeOverlay) {
+    closeAntiAddictionOverlay();
+  }
+}
+
 function createTray(): void {
   tray = new Tray(createTrayImage());
   tray.setToolTip(APP_NAME);
@@ -474,6 +655,7 @@ function actionMenuItems(): Electron.MenuItemConstructorOptions[] {
           { label: labels.demoHydrationReminder, click: () => triggerDemo("hydration") },
           { label: labels.demoFatLossReminder, click: () => triggerDemo("fatLoss") },
           { label: labels.demoFocusWarning, click: () => triggerDemo("focusWarning") },
+          { label: labels.demoAntiAddictionReminder, click: () => triggerDemo("antiAddiction") },
           { label: labels.demoHappyReaction, click: () => triggerDemo("happy") }
         ]),
     { type: "separator" },
@@ -537,6 +719,7 @@ function showPetContextMenu(): void {
           { label: labels.demoHydrationReminder, click: () => triggerDemo("hydration") },
           { label: labels.demoFatLossReminder, click: () => triggerDemo("fatLoss") },
           { label: labels.demoFocusWarning, click: () => triggerDemo("focusWarning") },
+          { label: labels.demoAntiAddictionReminder, click: () => triggerDemo("antiAddiction") },
           { label: labels.demoHappyReaction, click: () => triggerDemo("happy") }
         ]),
     { type: "separator" },
@@ -691,6 +874,7 @@ function finishBreakRun(): void {
     if (!blockingMode && !focusActive) {
       setPetState("idle");
       scheduleReminderTimers();
+      scheduleAntiAddictionDetection();
     }
   }, durationMs);
   publishSnapshot();
@@ -817,6 +1001,20 @@ async function checkDistractionNow(): Promise<void> {
       return;
     }
 
+    const antiAddictionTriggered = tryShowAntiAddictionOverlayForActiveWindow(
+      active,
+      new Date(now)
+    );
+    if (
+      !canTriggerFocusWarning({
+        blockingMode,
+        antiAddictionOverlayOpen,
+        antiAddictionTriggered
+      })
+    ) {
+      return;
+    }
+
     setDistractionStatus({ lastWarningAt: now });
     triggerFocusWarning(matchedRule.replace(/^(app|keyword):/, ""));
   } catch (error) {
@@ -862,6 +1060,100 @@ function scheduleDistractionDetection(): void {
   }, firstCheckDelay);
 }
 
+function clearAntiAddictionTimer(): void {
+  if (antiAddictionTimer) {
+    clearTimeout(antiAddictionTimer);
+    antiAddictionTimer = null;
+  }
+}
+
+function setAntiAddictionTimer(dueAt: number): void {
+  clearAntiAddictionTimer();
+  const delayMs = Math.max(0, dueAt - Date.now());
+  antiAddictionTimer = setTimeout(() => {
+    antiAddictionTimer = null;
+    void checkAntiAddictionNow();
+  }, delayMs);
+}
+
+function scheduleAntiAddictionDetection(): void {
+  if (appIsQuitting) return;
+  clearAntiAddictionTimer();
+  const settings = getSettings();
+  if (!settings.antiAddictionEnabled || !canSaveAntiAddictionSettings(settings)) {
+    resetAntiAddictionRuntimeState({ closeOverlay: !settings.antiAddictionEnabled });
+    return;
+  }
+
+  if (process.platform !== "darwin") {
+    setDistractionStatus({
+      state: "unsupported",
+      error: text().system.unsupportedDistraction
+    });
+    return;
+  }
+
+  const decision = antiAddictionDecision(new Date(), settings);
+
+  if (decision.state === "ready") {
+    setAntiAddictionTimer(Date.now());
+    return;
+  }
+  if (decision.nextCheckAt) {
+    setAntiAddictionTimer(decision.nextCheckAt);
+  }
+}
+
+async function checkAntiAddictionNow(): Promise<void> {
+  if (antiAddictionChecking) return;
+  const settings = getSettings();
+  const decision = antiAddictionDecision(new Date(), settings);
+  if (!decision.shouldReadActiveWindow) {
+    scheduleAntiAddictionDetection();
+    return;
+  }
+  if (process.platform !== "darwin") {
+    setDistractionStatus({
+      state: "unsupported",
+      error: text().system.unsupportedDistraction
+    });
+    return;
+  }
+
+  antiAddictionChecking = true;
+  try {
+    const active = await readActiveWindow();
+    const latestSettings = getSettings();
+    const now = new Date();
+    const latestDecision = antiAddictionDecision(now, latestSettings);
+    if (!latestDecision.shouldReadActiveWindow) {
+      scheduleAntiAddictionDetection();
+      return;
+    }
+
+    if (tryShowAntiAddictionOverlayForActiveWindow(active, now, latestSettings, true)) {
+      return;
+    }
+
+    setAntiAddictionTimer(Date.now() + ANTI_ADDICTION_CHECK_INTERVAL_MS);
+  } catch (error) {
+    const latestDecision = antiAddictionDecision(new Date());
+    if (!latestDecision.shouldReadActiveWindow) {
+      scheduleAntiAddictionDetection();
+      return;
+    }
+
+    setDistractionStatus({
+      state: isPermissionError(error) ? "permission-needed" : "error",
+      error: error instanceof Error ? error.message : String(error),
+      lastCheckedAt: Date.now()
+    });
+    setAntiAddictionTimer(Date.now() + ANTI_ADDICTION_CHECK_INTERVAL_MS);
+  } finally {
+    antiAddictionChecking = false;
+  }
+}
+
 function resumeLongTermState(): void {
   blockingMode = null;
   hideBubble();
@@ -891,6 +1183,10 @@ function happyFeedback(message: string | null = pick(text().bubble.woof), after?
 }
 
 function triggerBreakReminder(fromDemo: boolean): void {
+  if (antiAddictionOverlayOpen) {
+    if (!fromDemo) scheduleReminderTimers();
+    return;
+  }
   const hasBlockingReminder = Boolean(blockingMode);
   if (
     !canTriggerBreakReminder({
@@ -921,6 +1217,10 @@ function triggerBreakReminder(fromDemo: boolean): void {
 }
 
 function triggerHydrationReminder(fromDemo: boolean): void {
+  if (antiAddictionOverlayOpen) {
+    if (!fromDemo) scheduleReminderTimers();
+    return;
+  }
   const hasBlockingReminder = Boolean(blockingMode);
   if (!canTriggerHydrationReminder({ blockingMode, focusActive, fromDemo })) {
     if (!hasBlockingReminder) scheduleReminderTimers();
@@ -943,6 +1243,10 @@ function triggerHydrationReminder(fromDemo: boolean): void {
 }
 
 function triggerFatLossReminder(kind: FatLossReminderKind, fromDemo: boolean): void {
+  if (antiAddictionOverlayOpen) {
+    if (!fromDemo) scheduleFatLossReminder(kind);
+    return;
+  }
   if (blockingMode || (!fromDemo && focusActive)) {
     scheduleFatLossReminder(kind);
     publishSnapshot();
@@ -985,7 +1289,15 @@ function finishFatLossReminder(kind: FatLossReminderKind, accepted: boolean): vo
 }
 
 function triggerFocusWarning(rule?: string): void {
-  if (blockingMode === "breakRun") return;
+  if (
+    !canTriggerFocusWarning({
+      blockingMode,
+      antiAddictionOverlayOpen,
+      antiAddictionTriggered: false
+    })
+  ) {
+    return;
+  }
   ensurePetWindowVisible();
   if (!focusActive) startFocusMode();
   blockingMode = "focusWarning";
@@ -1061,12 +1373,24 @@ function stopFocusMode(completed: boolean): void {
 }
 
 function triggerDemo(trigger: DemoTrigger): void {
+  if (trigger === "antiAddiction") {
+    showAntiAddictionOverlay();
+    return;
+  }
   ensurePetWindowVisible();
   if (trigger === "break") triggerBreakReminder(true);
   if (trigger === "hydration") triggerHydrationReminder(true);
   if (trigger === "fatLoss") triggerFatLossReminder("lunch", true);
   if (trigger === "focusWarning") triggerFocusWarning("Twitter");
   if (trigger === "happy") happyFeedback(pick(text().bubble.woof));
+}
+
+function handleAntiAddictionAction(action: AntiAddictionAction): void {
+  const effect = getAntiAddictionActionEffect(action, new Date(), getSettings());
+  antiAddictionCooldownUntil = effect.cooldownUntil;
+  antiAddictionAllowedCycleStartAt = effect.allowedCycleStartAt;
+  closeAntiAddictionOverlay();
+  scheduleAntiAddictionDetection();
 }
 
 function handleBubbleAction(actionId: string): void {
@@ -1164,6 +1488,9 @@ function registerIpc(): void {
     setSettings({ ...getSettings(), ...partial });
   });
   ipcMain.on("demo:trigger", (_event, trigger: DemoTrigger) => triggerDemo(trigger));
+  ipcMain.on("anti-addiction:action", (_event, action: AntiAddictionAction) =>
+    handleAntiAddictionAction(action)
+  );
   ipcMain.on("focus:start", startFocusMode);
   ipcMain.on("focus:stop", () => stopFocusMode(false));
   ipcMain.on("stats:reset-today", resetTodayStats);
@@ -1201,6 +1528,10 @@ app.whenReady().then(() => {
   createTray();
   scheduleReminderTimers();
   scheduleDistractionDetection();
+  scheduleAntiAddictionDetection();
+  powerMonitor.on("resume", () => {
+    scheduleAntiAddictionDetection();
+  });
   if (IS_DEV) {
     createSettingsWindow();
   }
@@ -1211,6 +1542,7 @@ app.whenReady().then(() => {
 });
 
 app.on("before-quit", () => {
+  appIsQuitting = true;
   for (const timer of [
     breakRunTimer,
     breakRunCountdownTimer,
@@ -1222,6 +1554,7 @@ app.on("before-quit", () => {
     focusTimer,
     distractionTimer,
     distractionStartupTimer,
+    antiAddictionTimer,
     bubbleTimer,
     dragTimer,
     dragSafetyTimer

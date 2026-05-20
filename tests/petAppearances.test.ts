@@ -44,6 +44,17 @@ test("keeps Zhang Zhuangshi fallbacks within the same pet asset directory", () =
   );
 });
 
+test("uses focus alert assets when anti-addiction alert assets are missing", () => {
+  assert.deepEqual(
+    getPetAssetDefinition("moon", "antiAddictionAlert"),
+    getPetAssetDefinition("moon", "focusAlert")
+  );
+  assert.deepEqual(
+    getPetAssetDefinition("zhangZhuangshi", "antiAddictionAlert"),
+    getPetAssetDefinition("zhangZhuangshi", "focusAlert")
+  );
+});
+
 test("exposes per-pet short feedback durations", () => {
   assert.equal(getPetAssetDurationMs("zhangZhuangshi", "drinking"), 5_800);
   assert.equal(getPetAssetDurationMs("zhangZhuangshi", "hydrationDone"), 2_200);

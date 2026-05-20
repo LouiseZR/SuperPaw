@@ -103,6 +103,86 @@ textarea {
 .state-focusAlert {
 }
 
+.anti-addiction-overlay {
+  align-items: stretch;
+  background:
+    linear-gradient(to top, rgba(15, 13, 12, 0.72), rgba(15, 13, 12, 0.22) 28%, transparent 52%);
+  color: #fffaf0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100vh;
+  overflow: hidden;
+  padding: 22px 24px 24px;
+  width: 100vw;
+}
+
+.anti-addiction-stage {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  min-height: 0;
+  padding-bottom: 12px;
+}
+
+.anti-addiction-pet {
+  display: block;
+  height: 100%;
+  max-height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  width: 100%;
+}
+
+.anti-addiction-controls {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  justify-content: center;
+  padding: 0 0 4px;
+  text-align: center;
+}
+
+.anti-addiction-line {
+  color: #fffaf0;
+  font-size: 24px;
+  font-weight: 680;
+  line-height: 1.25;
+  margin: 0;
+  max-width: min(860px, 100%);
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.62);
+}
+
+.anti-addiction-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  max-width: min(780px, 100%);
+}
+
+.anti-addiction-actions button {
+  background: rgba(255, 250, 240, 0.92);
+  border: 1px solid rgba(255, 250, 240, 0.5);
+  border-radius: 999px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.18);
+  color: #2d261f;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 650;
+  max-width: 100%;
+  min-height: 38px;
+  min-width: 92px;
+  padding: 8px 15px;
+}
+
+.anti-addiction-actions button:hover {
+  background: #fffaf0;
+}
+
 .speech-bubble {
   background: rgba(255, 252, 244, 0.96);
   border: 1px solid rgba(76, 57, 39, 0.14);
@@ -933,8 +1013,48 @@ textarea {
 }
 
 @media (max-width: 480px) {
+  .anti-addiction-line {
+    font-size: 18px;
+  }
+
+  .anti-addiction-overlay {
+    padding: 16px 14px 18px;
+  }
+
+  .anti-addiction-actions button {
+    flex: 1 1 150px;
+  }
+
   .diag-group__grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-height: 520px) {
+  .anti-addiction-overlay {
+    padding-bottom: 14px;
+    padding-top: 14px;
+  }
+
+  .anti-addiction-stage {
+    padding-bottom: 6px;
+  }
+
+  .anti-addiction-controls {
+    gap: 8px;
+  }
+
+  .anti-addiction-line {
+    font-size: 18px;
+  }
+
+  .anti-addiction-actions {
+    gap: 8px;
+  }
+
+  .anti-addiction-actions button {
+    min-height: 34px;
+    padding: 6px 12px;
   }
 }
 
